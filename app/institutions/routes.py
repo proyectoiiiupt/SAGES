@@ -23,7 +23,8 @@ from app.models.educational_level_model import EducationalLevel
 from app.models.status_model import Status
 from app.institutions.forms import (
     InstitutionApplicantEditForm, InstitutionStateAdminEditForm,
-    InstitutionSuperAdminEditForm, InstitutionEditForm, InstitutionEditApplicantForm
+    InstitutionSuperAdminEditForm, InstitutionEditForm, InstitutionEditApplicantForm,
+    InstitutionInvitationForm
 )
 from app.extensions import db, limiter
 from app.utils.invitation_utils import read_invitation_token
@@ -627,21 +628,40 @@ def invite_institution_collaborator(institution_id):
         abort(403)
 
     positions = Position.query.order_by(Position.name).all()
+    form = InstitutionInvitationForm(positions=positions)
+
     if request.method == 'POST':
         is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.is_json
+
+        # Validación de formulario (CSRF + formato email + formato cédula)
+        if not form.validate_on_submit():
+            errors = {field: errs for field, errs in form.errors.items()}
+            first_error = next(
+                (errs[0] for errs in errors.values() if errs), 'Datos de invitación inválidos.'
+            )
+            if is_ajax:
+                return jsonify({'success': False, 'message': first_error, 'errors': errors}), 400
+            for field_errors in errors.values():
+                for err in field_errors:
+                    flash(err, 'danger')
+            return render_template('institutions/invite.html',
+                                   institution=institution,
+                                   positions=positions,
+                                   form=form)
+
         try:
             create_institution_invitation(
                 institution_id=institution_id,
                 invited_by_user=current_user,
-                email=request.form.get('email', ''),
-                identification_number=request.form.get('identification_number', ''),
-                position_id=request.form.get('position_id', type=int)
+                email=form.email.data,
+                identification_number=form.identification_number.data,
+                position_id=form.position_id.data
             )
 
             BinnacleService.create_log_entry(
                 module=AuditModule.INSTITUTIONS.value,
                 action_type=AuditAction.INVITACION_COLABORADOR.value,
-                description=f"Invitación de colaborador emitida para el correo {request.form.get('email', '')} con cargo ID {request.form.get('position_id', '')} en plantel ID {institution_id}",
+                description=f"Invitación de colaborador emitida para el correo {form.email.data} con cargo ID {form.position_id.data} en plantel ID {institution_id}",
                 status=AuditStatus.COMPLETADO.value
             )
 
@@ -651,21 +671,19 @@ def invite_institution_collaborator(institution_id):
             flash(msg, 'success')
             return redirect(url_for('institutions.view_institution_users', institution_id=institution_id))
         except (PermissionError, ValueError, RuntimeError) as error:
-            from app.extensions import db
             db.session.rollback()
             msg = str(error)
             if is_ajax:
                 return jsonify({'success': False, 'message': msg}), 400
             flash(msg, 'danger')
         except Exception as error:
-            from app.extensions import db
             db.session.rollback()
             msg = f'Error al enviar la invitación: {str(error)}'
             if is_ajax:
                 return jsonify({'success': False, 'message': msg}), 500
             flash(msg, 'danger')
 
-    return render_template('institutions/invite.html', institution=institution, positions=positions)
+    return render_template('institutions/invite.html', institution=institution, positions=positions, form=form)
 
 
 @institutions_bp.route('/api/validate-identification', methods=['GET'])

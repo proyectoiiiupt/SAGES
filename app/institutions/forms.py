@@ -203,3 +203,72 @@ class InstitutionSuperAdminEditForm(InstitutionStateAdminEditForm):
 # Alias para retrocompatibilidad
 InstitutionEditApplicantForm = InstitutionApplicantEditForm
 InstitutionEditForm = InstitutionSuperAdminEditForm
+
+
+# ---------------------------------------------------------------------------
+# Formulario de invitación de colaborador
+# ---------------------------------------------------------------------------
+_EMAIL_RE = re.compile(
+    r'^[A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+'
+    r'@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$'
+)
+_CEDULA_RE = re.compile(r'^[VEve]-?\d{6,8}$')
+
+
+class InstitutionInvitationForm(FlaskForm):
+    """
+    Formulario WTForm para invitar a un colaborador a la institución.
+    Valida formato de correo electrónico y cédula venezolana en el backend
+    antes de que el servicio procese la invitación.
+    """
+    email = StringField(
+        'Correo Electrónico',
+        validators=[
+            DataRequired(message='El correo electrónico es obligatorio'),
+            Length(max=254, message='El correo no puede exceder 254 caracteres'),
+        ]
+    )
+
+    identification_number = StringField(
+        'Cédula de Identidad',
+        validators=[
+            DataRequired(message='La cédula de identidad es obligatoria'),
+            Length(max=12, message='La cédula no puede exceder 12 caracteres'),
+        ]
+    )
+
+    position_id = SelectField(
+        'Cargo',
+        choices=[],
+        coerce=int,
+        validators=[DataRequired(message='Debe seleccionar un cargo')]
+    )
+
+    def validate_email(self, field):
+        """Valida formato RFC-compatible del correo electrónico."""
+        value = (field.data or '').strip().lower()
+        if not _EMAIL_RE.match(value):
+            raise ValidationError(
+                'El formato del correo electrónico no es válido '
+                '(Ej: usuario@dominio.com).'
+            )
+
+    def validate_identification_number(self, field):
+        """Valida formato de cédula venezolana: V-1234567 o E-12345678."""
+        value = (field.data or '').strip().upper().replace('-', '')
+        # Normalizar: aceptar con o sin guion
+        normalizado = field.data.strip().upper()
+        if not _CEDULA_RE.match(normalizado) and not re.match(r'^[VE]\d{6,8}$', value):
+            raise ValidationError(
+                'Formato de cédula inválido. Use V-1234567 o E-12345678.'
+            )
+
+    def __init__(self, *args, positions=None, **kwargs):
+        super(InstitutionInvitationForm, self).__init__(*args, **kwargs)
+        if positions is not None:
+            self.position_id.choices = [(p.id, p.name) for p in positions]
+        else:
+            from app.models.position_model import Position
+            self.position_id.choices = [
+                (p.id, p.name) for p in Position.query.order_by(Position.name).all()
+            ]

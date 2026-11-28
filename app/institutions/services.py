@@ -1040,18 +1040,43 @@ def update_institution_contact_infrastructure(institution_id, institution_data, 
         return None, False, f'Error al actualizar: {str(e)}'
 
 
+_INVITE_EMAIL_RE = re.compile(
+    r'^[A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+'
+    r'@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$'
+)
+_INVITE_CEDULA_RE = re.compile(r'^[VEve]-?\d{6,8}$')
+
+
 def create_institution_invitation(institution_id, invited_by_user, email, identification_number, position_id):
-    """Crea una invitación para un colaborador de la institución del solicitante."""
+    """Crea una invitación para un colaborador de la institución del solicitante.
+
+    Aplica validación de formato de correo y cédula como defensa en profundidad
+    independientemente de si el caller usó FlaskForm o no.
+    """
     from app.models.role_model import Role
 
     staff_members = invited_by_user.person.institutional_staff if invited_by_user.person else []
     if not any(staff.institution_id == institution_id for staff in staff_members):
         raise PermissionError('No perteneces a esta institución')
 
-    email = email.strip().lower()
-    identification_number = identification_number.strip()
+    email = (email or '').strip().lower()
+    identification_number = (identification_number or '').strip()
+
     if not email or not identification_number or not position_id:
         raise ValueError('Correo, cédula y cargo son obligatorios')
+
+    # --- Validación de formato de correo (backend, defensa en profundidad) ---
+    if not _INVITE_EMAIL_RE.match(email):
+        raise ValueError(
+            'El formato del correo electrónico no es válido (Ej: usuario@dominio.com).'
+        )
+
+    # --- Validación de formato de cédula venezolana (backend, defensa en profundidad) ---
+    _cedula_norm = identification_number.upper().replace('-', '')
+    if not re.match(r'^[VE]\d{6,8}$', _cedula_norm):
+        raise ValueError(
+            'Formato de cédula inválido. Use V-1234567 o E-12345678.'
+        )
 
     # La cédula y el correo no deben pertenecer a un usuario existente.
     existing_person = Person.query.filter(
