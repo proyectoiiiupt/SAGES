@@ -189,7 +189,12 @@ def get_all_institutions(filters=None, user=None, page=1, per_page=10):
         if filters:
             if filters.get('search_name'):
                 search_term = filters['search_name']
-                query = query.filter(Institution.institution_name.ilike(f"%{search_term}%"))
+                query = query.filter(
+                    or_(
+                        Institution.institution_name.ilike(f"%{search_term}%"),
+                        Institution.plantel_code.ilike(f"%{search_term}%")
+                    )
+                )
             if filters.get('institution_type'):
                 query = query.filter(Institution.institution_type_id == filters['institution_type'])
             if filters.get('institution_scope'):
@@ -502,22 +507,31 @@ def _send_inactivation_email_to_representative(institution):
 
 def get_institution_users(institution_id, page=1, per_page=10):
     """Obtiene los usuarios afiliados a una institución específica con paginación.
-    Solo incluye usuarios con cuenta activa (STAT-001).
+    Incluye usuarios con cuenta activa (STAT-001) e inactiva (STAT-002).
+    Solo excluye quienes nunca han activado su cuenta (STAT-004 Pendiente).
     """
     try:
-        # Filtrar solo staff con usuario activo (STAT-001) para el índice base
-        active_status = Status.query.filter_by(status_code='STAT-001').first()
-        active_status_id = active_status.id if active_status else None
+        # Excluir únicamente usuarios que nunca activaron su cuenta (STAT-004 Pendiente)
+        pending_status = Status.query.filter_by(status_code='STAT-004').first()
+        pending_status_id = pending_status.id if pending_status else None
+
+        # El staff activo sigue siendo STAT-001 (el staff inactivo corresponde a institución inactiva)
+        active_staff_status = Status.query.filter_by(status_code='STAT-001').first()
+        active_staff_status_id = active_staff_status.id if active_staff_status else None
+
+        # Base query para calcular índices: usuarios cuya cuenta ha sido activada alguna vez
+        base_filter = [
+            InstitutionalStaff.institution_id == institution_id,
+            InstitutionalStaff.status_id == active_staff_status_id,
+        ]
+        if pending_status_id is not None:
+            base_filter.append(User.status_id != pending_status_id)
 
         base_query = (
             InstitutionalStaff.query
             .join(Person, InstitutionalStaff.person_id == Person.id)
             .join(User, Person.id == User.person_id)
-            .filter(
-                InstitutionalStaff.institution_id == institution_id,
-                InstitutionalStaff.status_id == active_status_id,
-                User.status_id == active_status_id
-            )
+            .filter(*base_filter)
         )
         all_ids_query = base_query.order_by(InstitutionalStaff.id.asc())
         all_ids = [staff.id for staff in all_ids_query.all()]
@@ -527,10 +541,8 @@ def get_institution_users(institution_id, page=1, per_page=10):
             joinedload(InstitutionalStaff.person).joinedload(Person.user).joinedload(User.status),
             joinedload(InstitutionalStaff.position)
         ).join(Person, InstitutionalStaff.person_id == Person.id).join(User, Person.id == User.person_id).filter(
-            InstitutionalStaff.institution_id == institution_id,
-            InstitutionalStaff.status_id == active_status_id,
-            User.status_id == active_status_id
-        )
+            *base_filter
+        ).order_by(InstitutionalStaff.id.asc())
 
         total = query.count()
         pagination = query.paginate(page=page, per_page=per_page, error_out=False)
