@@ -131,6 +131,8 @@ def view_institution(institution_id):
 
         show_success = request.args.get('success', 'false') == 'true'
         return render_template('institutions/detail.html', institution=institution, is_applicant=False, show_success=show_success)
+    except HTTPException:
+        raise
     except Exception as e:
         current_app.logger.error("Error en view_institution", exc_info=True)
         flash("Error al cargar la institución", 'danger')
@@ -234,6 +236,8 @@ def view_institution_users(institution_id):
                              institution=institution,
                              users=pagination_data['users'],
                              pagination=pagination_data)
+    except HTTPException:
+        raise
     except Exception as e:
         current_app.logger.error("Error en view_institution_users", exc_info=True)
         flash("Error al cargar los usuarios de la institución", 'danger')
