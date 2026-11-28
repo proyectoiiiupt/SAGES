@@ -66,7 +66,19 @@ def list_institutions():
             'parish_id': request.args.get('parish_id')
         }
 
-        filters = {k: int(v) if v and k != 'search_name' else v for k, v in filters.items()}
+        def _safe_int(value):
+            """Convierte un query param a int; retorna None si no es numérico."""
+            if value is None:
+                return None
+            try:
+                return int(value)
+            except (ValueError, TypeError):
+                return None
+
+        filters = {
+            k: (_safe_int(v) if k != 'search_name' else v)
+            for k, v in filters.items()
+        }
 
         is_super_admin = False
         if current_user and current_user.roles_assoc:
@@ -349,7 +361,7 @@ def edit_institution(institution_id):
         elif user_role == 'state_admin':
             form = InstitutionStateAdminEditForm(state_id=admin_state_id)
         else:
-            form = InstitutionSuperAdminEditForm()
+            form = InstitutionSuperAdminEditForm(institution=institution)
 
         if request.method == 'GET':
             form.phone.data = institution.phone or ''

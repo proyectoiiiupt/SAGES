@@ -188,16 +188,73 @@ class InstitutionSuperAdminEditForm(InstitutionStateAdminEditForm):
         ]
     )
 
-    def __init__(self, *args, **kwargs):
-        # super_admin no restringe municipios ni parroquias a un estado específico
+    def __init__(self, *args, institution=None, **kwargs):
+        # super_admin no restringe municipios ni parroquias a un estado específico.
+        # Se recibe la instancia de institución actual para precarga mínima de choices
+        # (solo el estado/municipio/parroquia actuales), evitando traer todos los registros
+        # del país en cada GET y POST.
         kwargs.pop('state_id', None)
+        self._institution = institution
         super(InstitutionSuperAdminEditForm, self).__init__(*args, state_id=None, **kwargs)
         self._load_states()
+        # Sobreescribir las listas de municipios y parroquias generadas por el padre
+        # (que con state_id=None traería TODOS) con una selección mínima inicial.
+        self._restrict_location_choices()
 
     def _load_states(self):
         """Cargar estados desde la base de datos."""
         from app.models.state_model import State
         self.state_id.choices = [(str(s.id), s.name) for s in State.query.order_by(State.name).all()]
+
+    def _restrict_location_choices(self):
+        """
+        Para super_admin, precarga únicamente los municipios y parroquias relevantes
+        al state_id seleccionado (tomado de la institución actual o del formulario
+        enviado), en lugar de cargar los miles de registros del país entero.
+        La carga dinámica completa se realiza vía los endpoints AJAX de la vista.
+        """
+        from app.models.municipality_model import Municipality
+        from app.models.parish_model import Parish
+
+        # Detectar el state_id: en POST viene del formulario; en GET, de la institución actual.
+        state_id = None
+        raw_state = self.state_id.data
+        if raw_state:
+            try:
+                state_id = int(raw_state)
+            except (ValueError, TypeError):
+                state_id = None
+
+        if state_id is None and self._institution:
+            # Inferir desde la institución actual (GET inicial)
+            try:
+                state_id = (
+                    self._institution.parish.municipality.state_id
+                    if (
+                        self._institution.parish
+                        and self._institution.parish.municipality
+                    )
+                    else None
+                )
+            except Exception:
+                state_id = None
+
+        if state_id:
+            self.municipality_id.choices = [
+                (str(m.id), m.name)
+                for m in Municipality.query.filter_by(state_id=state_id)
+                .order_by(Municipality.name).all()
+            ]
+            self.parish_id.choices = [
+                (str(p.id), p.name)
+                for p in Parish.query.join(Municipality)
+                .filter(Municipality.state_id == state_id)
+                .order_by(Parish.name).all()
+            ]
+        else:
+            # Sin estado determinado: choices vacíos; los selects se pueblan por AJAX
+            self.municipality_id.choices = []
+            self.parish_id.choices = []
 
 
 # Alias para retrocompatibilidad

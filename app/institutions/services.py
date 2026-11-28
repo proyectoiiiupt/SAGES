@@ -294,25 +294,12 @@ def get_filter_options(user=None):
 
         if user_state_info:
             states = [State.query.filter_by(state_code=user_state_info['state_code']).first()]
-            all_parishes = Parish.query.join(Municipality).join(State).filter(
+            parishes = Parish.query.join(Municipality).join(State).filter(
                 State.state_code == user_state_info['state_code']
             ).order_by(Parish.name, Parish.id).all()
-            
-            seen_names = set()
-            parishes = []
-            for parish in all_parishes:
-                if parish.name not in seen_names:
-                    seen_names.add(parish.name)
-                    parishes.append(parish)
         else:
             states = State.query.order_by(State.name).all()
-            all_parishes = Parish.query.order_by(Parish.name, Parish.id).all()
-            seen_names = set()
-            parishes = []
-            for parish in all_parishes:
-                if parish.name not in seen_names:
-                    seen_names.add(parish.name)
-                    parishes.append(parish)
+            parishes = Parish.query.order_by(Parish.name, Parish.id).all()
 
         return {
             'institution_types': institution_types,
