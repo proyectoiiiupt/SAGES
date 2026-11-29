@@ -23,11 +23,9 @@ from app.models.educational_level_model import EducationalLevel
 from app.models.status_model import Status
 from app.institutions.forms import (
     InstitutionApplicantEditForm, InstitutionStateAdminEditForm,
-    InstitutionSuperAdminEditForm, InstitutionEditForm, InstitutionEditApplicantForm,
-    InstitutionInvitationForm
+    InstitutionSuperAdminEditForm, InstitutionInvitationForm
 )
 from app.extensions import db, limiter
-from app.utils.invitation_utils import read_invitation_token
 from app.binnacle.services import BinnacleService
 from app.binnacle.types import AuditModule, AuditAction, AuditStatus
 
@@ -254,8 +252,12 @@ def view_institution_users(institution_id):
     except Exception as e:
         current_app.logger.error("Error en view_institution_users", exc_info=True)
         flash("Error al cargar los usuarios de la institución", 'danger')
-        user_role = current_user.roles_assoc[0].role.name if current_user.roles_assoc else None
-        if user_role == 'applicant':
+        is_applicant_user = bool(
+            current_user
+            and getattr(current_user, 'roles_assoc', None)
+            and any(ra.role and ra.role.name == 'applicant' for ra in current_user.roles_assoc)
+        )
+        if is_applicant_user:
             return redirect(url_for('institutions.my_institution'))
         return redirect(url_for('institutions.view_institution', institution_id=institution_id))
 
@@ -514,11 +516,13 @@ def edit_institution(institution_id):
     except Exception as e:
         current_app.logger.error("Error en edit_institution", exc_info=True)
         flash("Error al procesar la solicitud", 'danger')
-        user_role = None
-        if current_user and current_user.roles_assoc and len(current_user.roles_assoc) > 0:
-            user_role = current_user.roles_assoc[0].role.name
+        is_applicant_user = bool(
+            current_user
+            and getattr(current_user, 'roles_assoc', None)
+            and any(ra.role and ra.role.name == 'applicant' for ra in current_user.roles_assoc)
+        )
 
-        if user_role == 'applicant':
+        if is_applicant_user:
             return redirect(url_for('institutions.my_institution'))
         else:
             return redirect(url_for('institutions.view_institution', institution_id=institution_id))
@@ -774,9 +778,3 @@ def validate_email():
     except Exception as e:
         current_app.logger.error("Error en validate_email", exc_info=True)
         return jsonify({'exists': False, 'valid': False, 'message': 'Error al validar correo'}), 500
-
-
-@institutions_bp.route('/pre-registration/', methods=['GET', 'POST'])
-def dummy_pre_registration():
-    from flask import redirect, url_for
-    return redirect(url_for('pre_registration.register'))

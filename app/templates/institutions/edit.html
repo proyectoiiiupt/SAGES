@@ -377,16 +377,12 @@
             window.educationalLevelsMap = {{ educational_levels_map | tojson if educational_levels_map else '{}' }};
             window.userRole = {{ user_role | tojson }};
             window.adminStateId = {{ current_state_id | tojson }};
-            window.validationErrors = {{ validation_errors | tojson if validation_errors else '{}' }};
-            window.formData = {{ form_data | tojson if form_data else '{}' }};
         } catch(e) {
             console.error('Error al cargar datos:', e);
             window.dependenciesList = [];
             window.institutionTypesMap = {};
             window.educationalLevelsMap = {};
             window.userRole = 'applicant';
-            window.validationErrors = {};
-            window.formData = {};
         }
     })();
 </script>

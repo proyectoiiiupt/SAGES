@@ -95,17 +95,6 @@ Accesible para usuarios con roles super_admin, state_admin y applicant.
     </div>
 
     <div class="institution-detail">
-        {% if show_success %}
-        <div class="success-alert" id="success-alert"
-            style="display:flex; align-items:center; gap:0.75rem; background:#d1fae5; border:1px solid #34d399; border-radius:8px; padding:1rem 1.25rem; margin-bottom:1.25rem; color:#065f46;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                stroke-linejoin="round" style="width:22px;height:22px;flex-shrink:0;">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                <polyline points="22 4 12 14.01 9 11.01"></polyline>
-            </svg>
-            <span>Los datos de la institución han sido actualizados exitosamente.</span>
-        </div>
-        {% endif %}
         <div class="detail-card">
             <div class="detail-header">
                 <h2>{{ institution.institution_name }}</h2>
@@ -136,8 +125,10 @@ Accesible para usuarios con roles super_admin, state_admin y applicant.
                         </span>
                     </div>
                     <div class="detail-row">
-                        <span class="label">Dirección:</span>
-                        <span class="value">{{ institution.address or 'No registrada' }}</span>
+                        <span class="label">Fecha de Registro:</span>
+                        <span class="value{% if institution.created_at %} local-datetime{% endif %}"{% if institution.created_at %} data-utc="{{ institution.created_at.isoformat() }}" data-format="standard"{% endif %}>
+                            {{ institution.created_at.strftime('%d/%m/%Y %H:%M') if institution.created_at else 'No registrada' }}
+                        </span>
                     </div>
                 </div>
 

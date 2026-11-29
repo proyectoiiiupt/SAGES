@@ -59,7 +59,7 @@ Solo accesible para usuarios con roles super_admin y state_admin.
                     </div>
 
                     {# Filtro geográfico según rol: Estado para super_admin, Parroquia para state_admin #}
-                    {% if current_user.roles_assoc[0].role.name == 'super_admin' %}
+                    {% if user_role == 'super_admin' %}
                     <div class="filter-group">
                         <select name="state_id" id="state_id" onchange="this.form.submit()">
                             <option value="">Estado</option>
@@ -116,7 +116,7 @@ Solo accesible para usuarios con roles super_admin y state_admin.
                         <th>N°</th>
                         <th>Nombre</th>
                         <th>Tipo de Institución</th>
-                        {% if current_user.roles_assoc[0].role.name == 'super_admin' %}
+                        {% if user_role == 'super_admin' %}
                         <th>Estado</th>
                         {% else %}
                         <th>Parroquia</th>
@@ -134,7 +134,7 @@ Solo accesible para usuarios con roles super_admin y state_admin.
                         <td class="code-cell">{{ original_index }}</td>
                         <td>{{ institution.institution_name }}</td>
                         <td>{{ institution.institution_type.name if institution.institution_type else 'N/A' }}</td>
-                        {% if current_user.roles_assoc[0].role.name == 'super_admin' %}
+                        {% if user_role == 'super_admin' %}
                         <td>{{ institution.parish.municipality.state.name if institution.parish and
                             institution.parish.municipality else 'N/A' }}</td>
                         {% else %}
@@ -253,7 +253,7 @@ Solo accesible para usuarios con roles super_admin y state_admin.
         url.searchParams.set('institution_dependency', institutionDependency);
         url.searchParams.set('status', status);
 
-        {% if current_user.roles_assoc and current_user.roles_assoc[0].role.name == 'super_admin' %}
+        {% if user_role == 'super_admin' %}
         // Super_admin: manejar filtro state_id
         const stateIdElement = document.getElementById('state_id');
         if (stateIdElement) {

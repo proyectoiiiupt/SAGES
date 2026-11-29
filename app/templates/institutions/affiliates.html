@@ -19,7 +19,7 @@
 
     {# Información de la institución y botón de volver #}
     <div class="page-actions">
-        {% if current_user.roles_assoc and current_user.roles_assoc[0].role.name == 'applicant' %}
+        {% if user_role == 'applicant' %}
         <a href="{{ url_for('institutions.my_institution') }}" class="sages-btn-back">
         {% else %}
         <a href="{{ url_for('institutions.view_institution', institution_id=institution.id) }}" class="sages-btn-back">
@@ -30,7 +30,7 @@
             </svg>
             Volver al detalle
         </a>
-        {% if current_user.roles_assoc and current_user.roles_assoc[0].role.name == 'applicant' %}
+        {% if user_role == 'applicant' %}
             {% if institution.status and institution.status.status_code == 'STAT-001' %}
             <a href="{{ url_for('institutions.invite_institution_collaborator', institution_id=institution.id) }}" class="btn-view-users">
                 Invitar colaborador

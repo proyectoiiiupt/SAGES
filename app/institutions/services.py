@@ -4,8 +4,6 @@ Contiene la lógica de negocio para la gestión de instituciones educativas.
 """
 import os
 import re
-from datetime import datetime, timezone, timedelta
-from uuid import uuid4
 from app.extensions import db
 from app.models.institution_model import Institution
 from app.models.parish_model import Parish
@@ -18,7 +16,6 @@ from app.models.institution_scope_model import InstitutionScope
 from app.models.institution_dependency_model import InstitutionDependency
 from app.models.status_model import Status
 from app.models.location_model import Location
-from app.models.city_model import City
 from app.models.institutional_staff_model import InstitutionalStaff
 from app.models.person_model import Person
 from app.models.user_model import User

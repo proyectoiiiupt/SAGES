@@ -143,7 +143,7 @@
         {% if user_role == 'applicant' and 'view_my_institution' in user_permissions %}
         <li>
             <a href="{{ url_for('institutions.my_institution') }}"
-                class="{{ active_if(['institutions.my_institution', 'institutions.edit_institution']) }}"
+                class="{{ active_if(['institutions.my_institution', 'institutions.edit_institution', 'institutions.view_institution_users', 'institutions.invite_institution_collaborator']) }}"
                 data-tooltip="Mi Institución">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                     stroke-linejoin="round">
