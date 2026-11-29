@@ -194,9 +194,9 @@ def toggle_institution_status_route(institution_id):
         })
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception:
         current_app.logger.error("Error en toggle_institution_status_route", exc_info=True)
-        return jsonify({'success': False, 'message': f'Error: {str(e)}', 'affected_users': 0}), 500
+        return jsonify({'success': False, 'message': 'Error al cambiar el estatus de la institución', 'affected_users': 0}), 500
 
 
 @institutions_bp.route('/<int:institution_id>/users', methods=['GET'])
@@ -692,9 +692,10 @@ def invite_institution_collaborator(institution_id):
             if is_ajax:
                 return jsonify({'success': False, 'message': msg}), 400
             flash(msg, 'danger')
-        except Exception as error:
+        except Exception:
             db.session.rollback()
-            msg = f'Error al enviar la invitación: {str(error)}'
+            current_app.logger.error("Error en invite_institution_collaborator", exc_info=True)
+            msg = 'Error al enviar la invitación. Por favor, intenta nuevamente.'
             if is_ajax:
                 return jsonify({'success': False, 'message': msg}), 500
             flash(msg, 'danger')
