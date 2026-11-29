@@ -1,5 +1,5 @@
 from datetime import datetime
-from flask import Flask, redirect, url_for, request, flash, render_template, session, jsonify
+from flask import Flask, redirect, url_for, request, flash, render_template, session, jsonify, g
 from flask_limiter.errors import RateLimitExceeded
 from app.config import Config
 from app.extensions import db, migrate, login_manager, csrf, limiter, bcrypt
@@ -27,6 +27,7 @@ def create_app(config_class=Config) -> Flask:
     @login_manager.user_loader
     def load_user(user_id):
         from app.models.user_model import User
+        from app.models.status_model import Status
         from app.models.role_user_model import RoleUser
         from app.models.role_model import Role
         from app.models.permission_role_model import PermissionRole
@@ -37,10 +38,15 @@ def create_app(config_class=Config) -> Flask:
         from app.models.parish_model import Parish
         from app.models.municipality_model import Municipality
         from sqlalchemy.orm import joinedload, selectinload
+        try:
+            uid = int(user_id)
+        except (ValueError, TypeError):
+            return None
         return db.session.get(
             User,
-            int(user_id),
+            uid,
             options=[
+                joinedload(User.status),
                 joinedload(User.roles_assoc).joinedload(RoleUser.role).joinedload(Role.permissions_assoc).joinedload(PermissionRole.permission),
                 joinedload(User.person).selectinload(Person.institutional_staff).joinedload(InstitutionalStaff.position),
                 joinedload(User.person).selectinload(Person.institutional_staff).joinedload(InstitutionalStaff.institution),
@@ -344,112 +350,144 @@ def create_app(config_class=Config) -> Flask:
 
         return render_template('auth/new_password.html')
 
+    def _is_api_request() -> bool:
+        return (
+            request.is_json
+            or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+            or request.path.startswith('/api/')
+            or '/api/' in request.path
+            or (request.accept_mimetypes.accept_json and not request.accept_mimetypes.accept_html)
+        )
+
+    def _delete_auth_cookies(response) -> None:
+        cookie_path = app.config.get('REMEMBER_COOKIE_PATH', '/')
+        cookie_domain = app.config.get('REMEMBER_COOKIE_DOMAIN')
+        response.delete_cookie(
+            app.config.get('REMEMBER_COOKIE_NAME', 'remember_token'),
+            path=cookie_path,
+            domain=cookie_domain
+        )
+        response.delete_cookie(
+            'sages_session_token',
+            path=cookie_path,
+            domain=cookie_domain
+        )
+
+    def _force_logout_response(msg: str, flash_category: str, log_description: str, user_real, extra_json: dict | None = None):
+        """
+        Ejecuta el cierre forzado de sesión: registra en bitácora, limpia la sesión Flask
+        antes de logout_user() (para que Flask-Login marque _remember='clear'),
+        elimina cookies persistentes y responde JSON 401 (APIs) o redirección a login (HTML).
+        """
+        from flask_login import logout_user
+
+        try:
+            BinnacleService.log_security_event(
+                action_type=AuditAction.LOGOUT.value,
+                description=log_description,
+                user=user_real,
+                status=AuditStatus.COMPLETADO.value
+            )
+        except Exception:
+            pass
+
+        session.clear()
+        logout_user()
+
+        # En POST /auth/login, limpiar la sesión obsoleta y permitir que el nuevo intento de login continúe
+        if request.endpoint == 'auth.login' and request.method == 'POST':
+            g._clear_auth_cookies = True
+            return None
+
+        flash(msg, flash_category)
+
+        if _is_api_request():
+            payload = {
+                "error": msg,
+                "session_expired": True
+            }
+            if extra_json:
+                payload.update(extra_json)
+            resp = jsonify(payload)
+            resp.status_code = 401
+            _delete_auth_cookies(resp)
+            return resp
+
+        # En GET /auth/login, evitar redirección en bucle; limpiar cookies en after_request y mostrar el mensaje flash
+        if request.endpoint == 'auth.login':
+            g._clear_auth_cookies = True
+            return None
+
+        response = redirect(url_for('auth.login'))
+        _delete_auth_cookies(response)
+        return response
+
     @app.before_request
     def validate_single_active_session():
         """
-        Garantiza que solo exista 1 sesión activa por cuenta (Single Active Session).
-        Si se detecta un inicio de sesión concurrente en otro dispositivo o navegador,
-        la sesión previa es invalidada y cerrada de forma segura.
+        Garantiza el cierre forzado de cuentas inactivas (US-16) y que solo exista
+        1 sesión activa por cuenta (Single Active Session).
+        Si la cuenta fue desactivada, no hay token activo en el servidor o se detecta
+        un inicio de sesión concurrente, la sesión es invalidada y cerrada de forma segura.
         """
         if request.path.startswith('/static/'):
-            return
-
-        from flask_login import current_user
-        if not current_user.is_authenticated:
             return
 
         if request.endpoint == 'auth.logout':
             return
 
-        # Si el usuario activo fue desactivado por un administrador, invalidar sesión inmediatamente
-        if hasattr(current_user, 'status') and current_user.status and current_user.status.status_code != 'STAT-001':
-            from flask_login import logout_user
-            from app.auth.session_store import clear_active_session
-            clear_active_session(current_user.id)
-            logout_user()
-            session.clear()
-            flash('Su cuenta ha sido desactivada por un administrador. Comuníquese con la Gerencia.', 'error')
-            return redirect(url_for('auth.login'))
+        from flask_login import current_user
+        # Evaluar is_anonymous antes que is_authenticated permite detectar usuarios
+        # cargados desde sesión o remember_token cuya propiedad is_active sea False (STAT-002).
+        if current_user.is_anonymous or getattr(current_user, 'id', None) is None:
+            return
 
-        from app.auth.session_store import get_active_session, set_active_session
+        user_real = None
+        try:
+            user_real = current_user._get_current_object()
+        except Exception:
+            pass
+
+        # 1. Si el usuario fue desactivado por un administrador (STAT-002 u otro estado != STAT-001), expulsar inmediatamente
+        if not current_user.is_active:
+            from app.auth.session_store import clear_active_session
+            try:
+                clear_active_session(current_user.id)
+            except Exception:
+                pass
+
+            return _force_logout_response(
+                msg='Su cuenta ha sido desactivada por un administrador. Comuníquese con la Gerencia.',
+                flash_category='danger',
+                log_description='Sesión cerrada automáticamente: cuenta de usuario inactiva o desactivada por un administrador',
+                user_real=user_real,
+                extra_json={"account_inactive": True}
+            )
+
+        from app.auth.session_store import get_active_session
         active_token = get_active_session(current_user.id)
         # Recuperar token desde session de Flask o desde la cookie persistente de Recordarme
         client_token = session.get('session_token') or request.cookies.get('sages_session_token')
 
-        # Si en el servidor no hay ninguna sesión activa registrada (ej. reinicio de caché o sesión preexistente):
+        # 2. Si no existe sesión activa registrada en el servidor (ej. revocación o expiración), cerrar sesión (fail-closed)
         if active_token is None:
-            import secrets
-            token_to_set = client_token or secrets.token_hex(32)
-            session['session_token'] = token_to_set
-            set_active_session(current_user.id, token_to_set)
-            return
+            return _force_logout_response(
+                msg='Tu sesión ha expirado o fue cerrada. Por favor, inicia sesión nuevamente.',
+                flash_category='warning',
+                log_description='Sesión cerrada automáticamente por ausencia o revocación del token de sesión activa en el servidor',
+                user_real=user_real
+            )
 
-        # Si el token del cliente no coincide con la sesión activa en el servidor:
+        # 3. Si el token del cliente no coincide con la sesión activa en el servidor (sesión concurrente):
         if not client_token or client_token != active_token:
-            from flask_login import logout_user
-
-            # Obtener el objeto User real antes de cerrar sesión para evitar el proxy AnonymousUserMixin
-            user_real = None
-            try:
-                user_real = current_user._get_current_object()
-            except Exception:
-                pass
-
-            try:
-                BinnacleService.log_security_event(
-                    action_type=AuditAction.LOGOUT.value,
-                    description='Sesión cerrada automáticamente por detección de inicio de sesión concurrente en otro dispositivo',
-                    user=user_real,
-                    status=AuditStatus.COMPLETADO.value
-                )
-            except Exception:
-                pass
-
-            session.clear()
-            logout_user()
-
-            msg = "Tu sesión ha sido cerrada debido a que se inició sesión en otro dispositivo o navegador."
-            flash(msg, 'warning')
-
-            is_api = (
-                request.is_json
-                or request.path.startswith('/api/')
-                or '/api/' in request.path
-                or (request.accept_mimetypes.accept_json and not request.accept_mimetypes.accept_html)
+            return _force_logout_response(
+                msg='Tu sesión ha sido cerrada debido a que se inició sesión en otro dispositivo o navegador.',
+                flash_category='warning',
+                log_description='Sesión cerrada automáticamente por detección de inicio de sesión concurrente en otro dispositivo',
+                user_real=user_real
             )
 
-            if is_api:
-                resp = jsonify({
-                    "error": msg,
-                    "session_expired": True
-                })
-                resp.status_code = 401
-                resp.delete_cookie(
-                    app.config.get('REMEMBER_COOKIE_NAME', 'remember_token'),
-                    path=app.config.get('REMEMBER_COOKIE_PATH', '/'),
-                    domain=app.config.get('REMEMBER_COOKIE_DOMAIN')
-                )
-                resp.delete_cookie(
-                    'sages_session_token',
-                    path=app.config.get('REMEMBER_COOKIE_PATH', '/'),
-                    domain=app.config.get('REMEMBER_COOKIE_DOMAIN')
-                )
-                return resp
-
-            response = redirect(url_for('auth.login'))
-            response.delete_cookie(
-                app.config.get('REMEMBER_COOKIE_NAME', 'remember_token'),
-                path=app.config.get('REMEMBER_COOKIE_PATH', '/'),
-                domain=app.config.get('REMEMBER_COOKIE_DOMAIN')
-            )
-            response.delete_cookie(
-                'sages_session_token',
-                path=app.config.get('REMEMBER_COOKIE_PATH', '/'),
-                domain=app.config.get('REMEMBER_COOKIE_DOMAIN')
-            )
-            return response
-
-        # Si se autenticó por 'Recordarme' y la sesión de 30 min expiró, restaurar en session
+        # 4. Si se autenticó por 'Recordarme' y la sesión de 30 min expiró, restaurar en session
         if not session.get('session_token') and client_token:
             session['session_token'] = client_token
 
@@ -458,6 +496,11 @@ def create_app(config_class=Config) -> Flask:
         """
         Añadir cabeceras de seguridad y prevenir almacenamiento en caché de vistas dinámicas y autenticadas.
         """
+        if getattr(g, '_clear_auth_cookies', False):
+            from flask_login import current_user
+            if not current_user.is_authenticated:
+                _delete_auth_cookies(response)
+
         # Recursos estáticos: permitir caché del navegador para optimizar rendimiento
         if request.path.startswith('/static/'):
             response.headers["Cache-Control"] = "public, max-age=3600"

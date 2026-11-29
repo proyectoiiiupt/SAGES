@@ -5,18 +5,32 @@ import logging
 from email.message import EmailMessage
 import threading
 from flask import current_app, url_for
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
 
-def send_email(to_email: str, subject: str, html_content: str, text_content: str, attachments: list = None) -> bool:
-    """Utilidad global para el envío de correos con formato HTML, texto y soporte para archivos adjuntos."""
+def send_email(
+    to_email: str,
+    subject: str,
+    html_content: str,
+    text_content: str,
+    attachments: Optional[list] = None,
+    _flask_app=None,
+) -> bool:
+    """Utilidad global para el envío de correos con formato HTML, texto y soporte para archivos adjuntos.
+
+    Parámetro interno ``_flask_app``: cuando la función se ejecuta dentro de un
+    hilo secundario (threading.Thread) el contexto de Flask ya no existe.  Si se
+    pasa la instancia real de la aplicación (``current_app._get_current_object()``
+    capturada **antes** de lanzar el hilo), se abre un contexto de aplicación
+    dentro del hilo para que ``current_app`` funcione correctamente.
+    """
     smtp_user = (os.getenv('SMTP_USER') or os.getenv('EMAIL_USER') or '').strip()
     smtp_pass = (os.getenv('SMTP_PASS') or '').strip()
-    
+
     if not smtp_user or not smtp_pass:
-        error_msg = "SMTP no configurado: falta SMTP_USER o SMTP_PASS en el archivo .env"
-        logger.error(error_msg)
+        logger.error("SMTP no configurado: falta SMTP_USER o SMTP_PASS en el archivo .env")
         return False
 
     msg = EmailMessage()
@@ -25,10 +39,10 @@ def send_email(to_email: str, subject: str, html_content: str, text_content: str
     msg['To'] = to_email
 
     msg.set_content(text_content)
-    
+
     if html_content:
         msg.add_alternative(html_content, subtype='html')
-        
+
         # Adjuntar logo siempre que esté disponible
         logo_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', 'img', 'logo_corpoelec.png')
         if os.path.exists(logo_path):
@@ -37,29 +51,41 @@ def send_email(to_email: str, subject: str, html_content: str, text_content: str
                     msg.get_payload()[1].add_related(f.read(), 'image', 'png', cid='logo_corpoelec')
             except Exception as e:
                 logger.warning(f"Error al adjuntar imagen inline: {e}")
-                
+
     # Procesar archivos adjuntos si existen
     if attachments:
         for att in attachments:
             msg.add_attachment(
-                att['content'], 
-                maintype=att.get('maintype', 'application'), 
-                subtype=att.get('subtype', 'octet-stream'), 
-                filename=att['filename']
+                att['content'],
+                maintype=att.get('maintype', 'application'),
+                subtype=att.get('subtype', 'octet-stream'),
+                filename=att['filename'],
             )
 
-    try:
-        with smtplib.SMTP('smtp.gmail.com', 587, timeout=15) as smtp:
-            smtp.ehlo()
-            smtp.starttls()
-            smtp.login(smtp_user, smtp_pass)
-            smtp.send_message(msg)
-        current_app.logger.info(f"[SMTP] Correo '{subject}' enviado exitosamente a {to_email}")
-        return True
-    except Exception as e:
-        logger.error(f"Error enviando correo a {to_email}: {e}")
-        current_app.logger.error(f"[ERROR SMTP] Falló el envío a {to_email}", exc_info=True)
-        return False
+    # Función interna que realiza el envío SMTP y el logging.
+    # Si se proporcionó _flask_app, envuelve la operación en un app_context
+    # para que current_app esté disponible dentro del hilo secundario.
+    def _do_send(app_logger):
+        try:
+            with smtplib.SMTP('smtp.gmail.com', 587, timeout=15) as smtp:
+                smtp.ehlo()
+                smtp.starttls()
+                smtp.login(smtp_user, smtp_pass)
+                smtp.send_message(msg)
+            app_logger.info(f"[SMTP] Correo '{subject}' enviado exitosamente a {to_email}")
+            return True
+        except Exception as e:
+            logger.error(f"Error enviando correo a {to_email}: {e}")
+            app_logger.error(f"[ERROR SMTP] Falló el envío a {to_email}", exc_info=True)
+            return False
+
+    if _flask_app is not None:
+        # Ejecutándose en un hilo secundario: abrimos contexto de app manualmente
+        with _flask_app.app_context():
+            return _do_send(_flask_app.logger)
+    else:
+        # Ejecutándose dentro de un request normal: current_app disponible
+        return _do_send(current_app.logger)
 
 
 def get_logo_html() -> str:
@@ -125,7 +151,8 @@ def send_recovery_email(to_email: str, code: str) -> bool:
     </html>
     """
     
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -195,7 +222,8 @@ Por favor, no responda a este correo automatizado."""
     </body>
     </html>
     """
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -262,7 +290,8 @@ def send_invitation_email(to_email: str, link: str, institution_name: str) -> bo
     </body>
     </html>
     """
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -337,7 +366,8 @@ def send_applicant_activation_email(to_email: str, token: str, full_name: str = 
     </html>
     """
     # Despacho en hilo independiente para no bloquear el request de aprobación
-    thread = threading.Thread(target=send_email, args=(clean_to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(clean_to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -426,7 +456,8 @@ def send_applicant_rejection_email(to_email: str, full_name: str = "", instituti
     </html>
     """
     # Despacho en hilo independiente para no bloquear el request de rechazo
-    thread = threading.Thread(target=send_email, args=(clean_to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(clean_to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -496,7 +527,8 @@ def send_administrative_activation_email(to_email: str, token: str, role_display
     """
     
     # Despacho en hilo independiente
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -568,7 +600,8 @@ def send_request_receipt_email(to_email: str, full_name: str, institution_name: 
     }]
     
     # Despachamos al mismo hilo genérico, pasándole los adjuntos
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content, attachments), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content, attachments), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -692,7 +725,8 @@ Este mensaje fue generado automáticamente por la Gerencia de Auditoría y Fisca
     </html>
     """
 
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -761,7 +795,8 @@ Gracias por usar el sistema SAGES.
     </html>
     """
 
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -848,7 +883,8 @@ Gracias por usar el sistema SAGES.
     </html>
     """
 
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -982,7 +1018,8 @@ def send_request_cancelled_email(
     </html>
     """
 
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -1093,7 +1130,8 @@ Sistema de Gestión de Solicitudes SAGES - CORPOELEC.
     </html>
     """
 
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -1225,7 +1263,8 @@ def send_training_completed_survey_email(
     </html>
     """
 
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -1332,7 +1371,8 @@ def send_institution_inactivated_email(
 </body>
 </html>"""
 
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
@@ -1431,7 +1471,8 @@ def send_user_deactivation_email(to_email: str, full_name: str = "", username: s
     </html>
     """
 
-    thread = threading.Thread(target=send_email, args=(clean_to_email, subject, html_content, text_content), daemon=True)
+    flask_app = current_app._get_current_object()
+    thread = threading.Thread(target=send_email, args=(clean_to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
     thread.start()
     return True
 
