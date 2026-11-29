@@ -7,6 +7,7 @@ Proporciona formularios separados y validación de seguridad por rol:
 - InstitutionSuperAdminEditForm: edición completa, permitiendo modificar state_id y desbloquear plantel_code.
 """
 import re
+from flask import request, has_request_context
 from flask_wtf import FlaskForm
 from wtforms import StringField, SelectField, TextAreaField, SelectMultipleField
 from wtforms.validators import DataRequired, Length, Regexp, Optional, ValidationError
@@ -153,18 +154,20 @@ class InstitutionStateAdminEditForm(FlaskForm):
     def _load_municipalities(self, state_id=None):
         """Cargar municipios, opcionalmente filtrados por el estado del state_admin."""
         from app.models.municipality_model import Municipality
-        query = Municipality.query
-        if state_id:
-            query = query.filter_by(state_id=state_id)
+        if not state_id:
+            self.municipality_id.choices = []
+            return
+        query = Municipality.query.filter_by(state_id=state_id)
         self.municipality_id.choices = [(str(m.id), m.name) for m in query.order_by(Municipality.name).all()]
 
     def _load_parishes(self, state_id=None):
         """Cargar parroquias, opcionalmente filtradas por el estado del state_admin."""
         from app.models.parish_model import Parish
         from app.models.municipality_model import Municipality
-        query = Parish.query
-        if state_id:
-            query = query.join(Municipality).filter(Municipality.state_id == state_id)
+        if not state_id:
+            self.parish_id.choices = []
+            return
+        query = Parish.query.join(Municipality).filter(Municipality.state_id == state_id)
         self.parish_id.choices = [(str(p.id), p.name) for p in query.order_by(Parish.name).all()]
 
 
@@ -190,43 +193,60 @@ class InstitutionSuperAdminEditForm(InstitutionStateAdminEditForm):
 
     def __init__(self, *args, institution=None, **kwargs):
         # super_admin no restringe municipios ni parroquias a un estado específico.
-        # Se recibe la instancia de institución actual para precarga mínima de choices
-        # (solo el estado/municipio/parroquia actuales), evitando traer todos los registros
-        # del país en cada GET y POST.
-        kwargs.pop('state_id', None)
+        # Se resuelve state_id antes de super().__init__() (desde kwargs, formdata/POST,
+        # o desde la institución en GET) para que la precarga de municipios y parroquias
+        # consulte únicamente los registros relevantes y evitar la consulta masiva
+        # innecesaria de los 335 municipios y 1.138 parroquias del país.
+        resolved_state_id = kwargs.pop('state_id', None)
+        if resolved_state_id is None:
+            formdata = args[0] if args else kwargs.get('formdata')
+            if formdata is not None and hasattr(formdata, 'get'):
+                resolved_state_id = formdata.get('state_id')
+            elif has_request_context() and request and request.form:
+                resolved_state_id = request.form.get('state_id')
+
+        if resolved_state_id is not None:
+            try:
+                resolved_state_id = int(resolved_state_id)
+            except (ValueError, TypeError):
+                resolved_state_id = None
+
+        if resolved_state_id is None and institution:
+            try:
+                resolved_state_id = (
+                    institution.parish.municipality.state_id
+                    if (
+                        institution.parish
+                        and institution.parish.municipality
+                    )
+                    else None
+                )
+            except Exception:
+                resolved_state_id = None
+
         self._institution = institution
-        super(InstitutionSuperAdminEditForm, self).__init__(*args, state_id=None, **kwargs)
+        super(InstitutionSuperAdminEditForm, self).__init__(*args, state_id=resolved_state_id, **kwargs)
         self._load_states()
-        # Sobreescribir las listas de municipios y parroquias generadas por el padre
-        # (que con state_id=None traería TODOS) con una selección mínima inicial.
-        self._restrict_location_choices()
 
     def _load_states(self):
         """Cargar estados desde la base de datos."""
         from app.models.state_model import State
         self.state_id.choices = [(str(s.id), s.name) for s in State.query.order_by(State.name).all()]
 
-    def _restrict_location_choices(self):
+    def _restrict_location_choices(self, state_id=None):
         """
-        Para super_admin, precarga únicamente los municipios y parroquias relevantes
-        al state_id seleccionado (tomado de la institución actual o del formulario
-        enviado), en lugar de cargar los miles de registros del país entero.
-        La carga dinámica completa se realiza vía los endpoints AJAX de la vista.
+        Método auxiliar para actualizar o restringir los choices de municipios y parroquias
+        al state_id seleccionado si fuera necesario.
         """
-        from app.models.municipality_model import Municipality
-        from app.models.parish_model import Parish
-
-        # Detectar el state_id: en POST viene del formulario; en GET, de la institución actual.
-        state_id = None
-        raw_state = self.state_id.data
-        if raw_state:
-            try:
-                state_id = int(raw_state)
-            except (ValueError, TypeError):
-                state_id = None
+        if state_id is None:
+            raw_state = self.state_id.data
+            if raw_state:
+                try:
+                    state_id = int(raw_state)
+                except (ValueError, TypeError):
+                    state_id = None
 
         if state_id is None and self._institution:
-            # Inferir desde la institución actual (GET inicial)
             try:
                 state_id = (
                     self._institution.parish.municipality.state_id
@@ -239,22 +259,8 @@ class InstitutionSuperAdminEditForm(InstitutionStateAdminEditForm):
             except Exception:
                 state_id = None
 
-        if state_id:
-            self.municipality_id.choices = [
-                (str(m.id), m.name)
-                for m in Municipality.query.filter_by(state_id=state_id)
-                .order_by(Municipality.name).all()
-            ]
-            self.parish_id.choices = [
-                (str(p.id), p.name)
-                for p in Parish.query.join(Municipality)
-                .filter(Municipality.state_id == state_id)
-                .order_by(Parish.name).all()
-            ]
-        else:
-            # Sin estado determinado: choices vacíos; los selects se pueblan por AJAX
-            self.municipality_id.choices = []
-            self.parish_id.choices = []
+        self._load_municipalities(state_id=state_id)
+        self._load_parishes(state_id=state_id)
 
 
 # Alias para retrocompatibilidad

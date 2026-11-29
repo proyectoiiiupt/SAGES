@@ -304,7 +304,9 @@ def get_filter_options(user=None):
             ).order_by(Parish.name, Parish.id).all()
         else:
             states = State.query.order_by(State.name).all()
-            parishes = Parish.query.order_by(Parish.name, Parish.id).all()
+            # Para super_admin list.html muestra el filtro de Estado y nunca el de Parroquias.
+            # Se evita consultar las 1.138 parroquias del país de manera innecesaria.
+            parishes = []
 
         return {
             'institution_types': institution_types,
