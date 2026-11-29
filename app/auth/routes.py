@@ -754,13 +754,12 @@ def new_password():
             flash('La contraseña no puede exceder 128 caracteres.', 'danger')
             return render_template('auth/new_password.html')
 
-        pattern = re.compile(r'^(?=.*[A-Z])(?=.*[0-9])(?=.*[$@.!%*?&]).{8,128}$')
-        if not pattern.match(password):
+        from app.utils.password_utils import PASSWORD_REGEX, change_user_password
+        if not PASSWORD_REGEX.match(password):
             flash('La contraseña no cumple los requisitos de seguridad.', 'danger')
             return render_template('auth/new_password.html')
 
         user = person.user
-        from app.utils.password_utils import change_user_password
         change_user_password(user, password)
 
         BinnacleService.log_security_event(

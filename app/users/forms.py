@@ -3,6 +3,7 @@ from flask_wtf import FlaskForm
 from wtforms import StringField, SelectField, PasswordField
 from wtforms.validators import DataRequired, Length, Regexp, Optional, EqualTo, Email, ValidationError
 from app.pre_registration.forms import validate_fk_exists
+from app.utils.password_utils import PASSWORD_REGEX_PATTERN
 
 def safe_int_coerce(value):
     try:
@@ -90,8 +91,8 @@ class ChangePasswordForm(FlaskForm):
         DataRequired(message="La nueva contraseña es obligatoria."),
         Length(min=8, max=128, message="La contraseña debe tener entre 8 y 128 caracteres."),
         Regexp(
-            r'^(?=.*[A-Z])(?=.*[0-9])(?=.*[$@.!%*?&]).{8,128}$',
-            message="La nueva contraseña debe tener al menos 8 caracteres, una mayúscula, un número y un carácter especial ($@.!%*?&)."
+            PASSWORD_REGEX_PATTERN,
+            message="La nueva contraseña debe tener entre 8 y 128 caracteres, una mayúscula, una minúscula, un número y un carácter especial ($@.!%*?&#-_+)."
         )
     ])
     

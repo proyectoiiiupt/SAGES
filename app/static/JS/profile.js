@@ -108,9 +108,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const validateNewPasswordCriteria = (val) => {
         const rules = {
             length: val.length >= 8 && val.length <= 128,
-            uppercase: /[A-Z]/.test(val),
+            uppercase: /[A-Z]/.test(val) && /[a-z]/.test(val),
             number: /[0-9]/.test(val),
-            special: /[$@.!%*?&]/.test(val)
+            special: /[$@.!%*?&#\-_+]/.test(val)
         };
 
         updateRuleElement(ruleLength, rules.length);

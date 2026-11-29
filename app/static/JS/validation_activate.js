@@ -46,9 +46,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const validatePasswordCriteria = (value) => {
         const rules = {
             length:    value.length >= 8,
-            uppercase: /[A-Z]/.test(value),
+            uppercase: /[A-Z]/.test(value) && /[a-z]/.test(value),
             number:    /[0-9]/.test(value),
-            special:   /[$@.!%*?&]/.test(value)
+            special:   /[$@.!%*?&#\-_+]/.test(value)
         };
 
         const toggleRule = (element, isValid) => {

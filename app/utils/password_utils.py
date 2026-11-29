@@ -1,7 +1,13 @@
+import re
 import secrets
 from flask import has_request_context, session
 from flask_login import current_user
 from app.extensions import db, bcrypt
+
+# Política única de contraseñas (CU-05 FA-01):
+# 8-128 caracteres, al menos 1 minúscula, 1 mayúscula, 1 dígito y 1 carácter especial común.
+PASSWORD_REGEX_PATTERN = r'^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[$@.!%*?&#\-_+]).{8,128}$'
+PASSWORD_REGEX = re.compile(PASSWORD_REGEX_PATTERN)
 
 def check_user_password(pw_hash: str, password: str) -> bool:
     """

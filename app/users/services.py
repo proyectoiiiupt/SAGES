@@ -23,7 +23,7 @@ from app.models.institution_model import Institution
 from app.models.status_model import Status
 from sqlalchemy import or_, func
 from sqlalchemy.orm import joinedload, selectinload
-from app.utils.password_utils import change_user_password
+from app.utils.password_utils import PASSWORD_REGEX, change_user_password
 from app.binnacle.services import BinnacleService
 from app.binnacle.types import AuditAction, AuditModule, AuditStatus
 from app.pre_registration.services import _generate_short_code
@@ -74,7 +74,7 @@ def log_action(
         user_id=user_id
     )
 
-PASSWORD_REGEX = re.compile(r'^(?=.*[A-Z])(?=.*[0-9])(?=.*[$@.!%*?&]).{8,128}$')
+# PASSWORD_REGEX importado de app.utils.password_utils para mantener única fuente de verdad
 
 
 def format_identification(id_type: Optional[str], id_number: Optional[str]) -> str:
@@ -550,7 +550,7 @@ def change_profile_password(user: User, current_password: str, new_password: str
 
     # 5. Validar complejidad: mayúscula, número, carácter especial
     if not PASSWORD_REGEX.match(new_password):
-        return False, "La nueva contraseña debe contener al menos 8 caracteres, una mayúscula, un número y un carácter especial ($@.!%*?&)."
+        return False, "La nueva contraseña debe contener entre 8 y 128 caracteres, una mayúscula, una minúscula, un número y un carácter especial ($@.!%*?&#-_+)."
 
     try:
         # 6. Actualizar hash de contraseña de forma segura
