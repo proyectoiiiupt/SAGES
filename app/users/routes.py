@@ -1057,6 +1057,7 @@ def approve_request(staff_id=None):
                 db.session.add(role_user)
         else:
             user.status_id = status_in_progress_id
+            user.created_at = datetime.datetime.now(datetime.timezone.utc)
 
         # Generación del token seguro con vigencia de 48h
         payload = {
