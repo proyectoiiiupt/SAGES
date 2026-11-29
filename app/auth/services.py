@@ -4,6 +4,11 @@ from app.models.person_model import Person
 from typing import Optional, Tuple
 
 
+def is_user_active(user: Optional[User]) -> bool:
+    """Retorna True únicamente si el usuario existe y su estatus es Activo (STAT-001)."""
+    return bool(user and user.status and user.status.status_code == 'STAT-001')
+
+
 def authenticate_user(identifier: str, password: str) -> Tuple[bool, Optional[User], str]:
 
     person = Person.query.filter_by(identification_number=identifier).first()
@@ -23,7 +28,7 @@ def authenticate_user(identifier: str, password: str) -> Tuple[bool, Optional[Us
     except Exception:
         return False, None, "Usuario y/o Contraseña inválidos."
 
-    if not user.status or user.status.status_code != 'STAT-001':
+    if not is_user_active(user):
         import logging
         logging.warning(f"Login denegado: user_id={user.id}, estado={getattr(user.status, 'status_name', 'SIN ESTADO')}")
         return False, None, "Usuario y/o Contraseña inválidos."

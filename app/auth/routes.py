@@ -1,7 +1,7 @@
 from flask import current_app, request, jsonify, redirect, url_for, flash, render_template, session, current_app
 from flask_login import login_user, logout_user, login_required, current_user
 from app.auth import auth_bp
-from app.auth.services import authenticate_user
+from app.auth.services import authenticate_user, is_user_active
 from app.extensions import login_manager, limiter
 from flask_limiter.errors import RateLimitExceeded
 from urllib.parse import urlparse, urljoin
@@ -201,7 +201,7 @@ def login():
 
     return render_template('auth/login.html')
 
-@auth_bp.route('/logout', methods=['GET', 'POST'])
+@auth_bp.route('/logout', methods=['POST'])
 def logout():
     if current_user.is_authenticated:
         from app.auth.session_store import clear_active_session
@@ -296,8 +296,15 @@ def password():
 
             start = time.monotonic()
             person = Person.query.filter_by(identification_number=id_card).first()
-            
-            if person and person.email.lower() == email.lower():
+
+            # Solo permitir recuperación OTP a cuentas activas (STAT-001), preservando
+            # la respuesta neutra y el padding anti-timing para evitar enumeración.
+            if (
+                person
+                and is_user_active(person.user)
+                and person.email
+                and person.email.lower() == email.lower()
+            ):
                 code = str(secrets.randbelow(900000) + 100000)
                 set_token(person.email, code, minutes=5)
                 send_recovery_email(person.email, code)
@@ -339,7 +346,8 @@ def resend_code():
         return redirect(url_for('verify_code'))
 
     person = Person.query.filter_by(email=email).first()
-    if not person:
+    if not person or not is_user_active(person.user):
+        invalidate_token(email)
         session.pop('pw_reset_pending_email', None)
         session.pop('pw_reset_initiated_at', None)
         flash('Si los datos coinciden con nuestros registros, recibirás un correo en breve. En caso de no ver el correo, por favor revisa tu carpeta de Spam o correo no deseado.', 'info')

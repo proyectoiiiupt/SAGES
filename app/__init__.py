@@ -179,7 +179,9 @@ def create_app(config_class=Config) -> Flask:
         email = session.get('pw_reset_pending_email', '').strip()
         
         if request.method == 'GET' and not email:
-            flash('No hay un proceso de recuperación activo.', 'warning')
+            # Evitar duplicar alertas si ya viene un mensaje neutro desde /auth/password
+            if not session.get('_flashes'):
+                flash('No hay un proceso de recuperación activo.', 'warning')
             return redirect(url_for('auth.password'))
             
         initiated_at = session.get('pw_reset_initiated_at', 0)
@@ -306,7 +308,16 @@ def create_app(config_class=Config) -> Flask:
             return redirect(url_for('auth.password'))
 
         from app.models.person_model import Person
+        from app.auth.services import is_user_active
         import re
+
+        person = Person.query.filter_by(email=email).first()
+        if not person or not is_user_active(person.user):
+            session.pop('pw_reset_verified', None)
+            session.pop('pw_reset_email', None)
+            session.pop('pw_reset_user_id', None)
+            flash('La cuenta asociada no se encuentra activa. Comuníquese con la administración.', 'danger')
+            return redirect(url_for('auth.login'))
 
         if request.method == 'POST':
             password = request.form.get('password')
@@ -323,11 +334,6 @@ def create_app(config_class=Config) -> Flask:
             if not pattern.match(password):
                 flash('La contraseña no cumple los requisitos de seguridad.', 'danger')
                 return render_template('auth/new_password.html')
-
-            person = Person.query.filter_by(email=email).first()
-            if not person or not person.user:
-                flash('Usuario no encontrado para ese correo.', 'danger')
-                return redirect(url_for('auth.password'))
 
             user = person.user
             from app.utils.password_utils import change_user_password
