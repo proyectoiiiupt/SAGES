@@ -1,7 +1,15 @@
+import re
 from app.extensions import bcrypt
 from app.models.user_model import User
 from app.models.person_model import Person
 from typing import Optional, Tuple
+
+CEDULA_REGEX = re.compile(r'^\d{7,8}$')
+
+
+def is_valid_cedula(identifier: Optional[str]) -> bool:
+    """Valida que el identificador sea una cédula numérica de 7 u 8 dígitos."""
+    return bool(isinstance(identifier, str) and CEDULA_REGEX.fullmatch(identifier.strip()))
 
 
 def has_status_code(entity, code: str) -> bool:
@@ -15,13 +23,16 @@ def is_user_active(user: Optional[User]) -> bool:
 
 
 def authenticate_user(identifier: str, password: str) -> Tuple[bool, Optional[User], str]:
+    clean_identifier = identifier.strip() if isinstance(identifier, str) else ""
+    if not is_valid_cedula(clean_identifier) or not isinstance(password, str) or not password:
+        return False, None, "Usuario y/o Contraseña inválidos."
 
-    person = Person.query.filter_by(identification_number=identifier).first()
+    person = Person.query.filter_by(identification_number=clean_identifier).first()
     
     if person and person.user:
         user = person.user
     else:
-        user = User.query.filter_by(user_name=identifier).first()
+        user = User.query.filter_by(user_name=clean_identifier).first()
 
     if not user:
         return False, None, "Usuario y/o Contraseña inválidos."

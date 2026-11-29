@@ -1,7 +1,13 @@
 from flask import current_app, request, jsonify, redirect, url_for, flash, render_template, session, current_app
 from flask_login import login_user, logout_user, login_required, current_user
 from app.auth import auth_bp
-from app.auth.services import authenticate_user, is_user_active, has_status_code, build_rate_limit_response
+from app.auth.services import (
+    authenticate_user,
+    is_user_active,
+    has_status_code,
+    is_valid_cedula,
+    build_rate_limit_response,
+)
 from app.extensions import login_manager, limiter
 from flask_limiter.errors import RateLimitExceeded
 from urllib.parse import urlparse, urljoin
@@ -59,19 +65,23 @@ def login():
 
     if request.method == 'POST':
         if request.is_json:
-            data = request.get_json()
-            identifier = data.get('identifier')
-            password = data.get('password')
+            raw_data = request.get_json(silent=True)
+            data = raw_data if isinstance(raw_data, dict) else {}
+            raw_identifier = data.get('identifier')
+            raw_password = data.get('password')
+            identifier = raw_identifier.strip() if isinstance(raw_identifier, str) else None
+            password = raw_password if isinstance(raw_password, str) else None
             is_api = True
         else:
-            identifier = request.form.get('identifier')
+            raw_identifier = request.form.get('identifier')
+            identifier = raw_identifier.strip() if isinstance(raw_identifier, str) else None
             password = request.form.get('password')
             is_api = False
 
-        if not identifier or not password:
+        if not identifier or not password or not is_valid_cedula(identifier):
             BinnacleService.log_security_event(
                 action_type=AuditAction.LOGIN_FALLIDO.value,
-                description=f'Intento de autenticación fallido (credenciales vacías) para: {identifier}',
+                description=f'Intento de autenticación fallido (credenciales vacías o formato de cédula inválido) para: {identifier}',
                 user_identifier=identifier,
                 status=AuditStatus.FALLIDO.value
             )
