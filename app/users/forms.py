@@ -1,6 +1,6 @@
 import re
 from flask_wtf import FlaskForm
-from wtforms import StringField, SelectField, PasswordField, IntegerField
+from wtforms import StringField, SelectField, PasswordField
 from wtforms.validators import DataRequired, Length, Regexp, Optional, EqualTo, Email, ValidationError
 from app.pre_registration.forms import validate_fk_exists
 

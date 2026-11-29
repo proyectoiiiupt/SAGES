@@ -27,7 +27,6 @@ from app.binnacle.services import BinnacleService
 from app.binnacle.types import AuditAction, AuditModule, AuditStatus
 from app.pre_registration.services import _generate_short_code
 import secrets
-import json
 from sqlalchemy.exc import IntegrityError
 
 # Códigos oficiales del catálogo Status (sages.status)

@@ -1,6 +1,6 @@
 import datetime
 import os
-from flask import Blueprint, render_template, request, abort, redirect, url_for, flash, jsonify, current_app, send_from_directory, session
+from flask import render_template, request, abort, redirect, url_for, flash, jsonify, current_app, send_from_directory, session
 from flask_login import login_required, current_user
 from sqlalchemy import or_, func
 from sqlalchemy.exc import IntegrityError
@@ -18,7 +18,6 @@ from app.models.parish_model import Parish
 from app.models.municipality_model import Municipality
 from app.models.staff_evidence_model import StaffEvidence
 from app.models.position_model import Position  
-from app.models.status_model import Status
 import secrets
 from app.models.role_user_model import RoleUser
 from app.pre_registration.services import _generate_short_code
@@ -30,10 +29,10 @@ from app.utils.email_utils import (
     send_applicant_rejection_email,
     send_user_deactivation_email
 )
+from app.users import users_bp
 from app.users.services import (
     UserService,
     get_user_profile_data,
-    format_identification,
     get_corpoelec_places_by_state,
     get_administrative_positions,
     create_administrative_user,
@@ -41,7 +40,6 @@ from app.users.services import (
     purge_expired_pending_users,
     trigger_purge_async,
     get_status_by_code,
-    log_action,
     STATUS_ACTIVE_CODE,
     STATUS_INACTIVE_CODE,
     STATUS_PENDING_CODE,
@@ -52,9 +50,6 @@ from app.decorators.auth_decorators import role_required, check_permissions
 from app.binnacle.decorators import audit_activity
 from app.binnacle.services import BinnacleService
 from app.binnacle.types import AuditModule, AuditAction, AuditStatus
-
-
-users_bp = Blueprint('users', __name__)
 
 
 @users_bp.route('/list', methods=['GET'])
