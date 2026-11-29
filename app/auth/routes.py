@@ -487,7 +487,14 @@ def activate_account(token):
 
             if flow == 'applicant':
                 staff.status_id = active_id
-                if staff.institution and staff.institution.status_id != active_id:
+                inst_status_code = (
+                    staff.institution.status.status_code
+                    if staff.institution and staff.institution.status
+                    else None
+                )
+                # Solo activar la institución si estaba pendiente de alta inicial (STAT-004 / STAT-006);
+                # nunca reactivar automáticamente una institución inactivada (STAT-002) o rechazada (STAT-008).
+                if inst_status_code in ('STAT-004', 'STAT-006'):
                     staff.institution.status_id = active_id
             elif flow == 'administrative':
                 staff.status_id = active_id
