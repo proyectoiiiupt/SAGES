@@ -34,3 +34,55 @@ def authenticate_user(identifier: str, password: str) -> Tuple[bool, Optional[Us
         return False, None, "Usuario y/o Contraseña inválidos."
 
     return True, user, "Autenticación exitosa."
+
+
+def mask_email(email: str) -> str:
+    """Enmascara un correo electrónico para mostrarlo de forma segura en la UI."""
+    if not email or "@" not in email:
+        return ""
+    username, domain = email.split("@", 1)
+    if len(username) > 2:
+        masked_username = username[0] + "*" * (len(username) - 2) + username[-1]
+    else:
+        masked_username = "*" * len(username)
+    return f"{masked_username}@{domain}"
+
+
+def build_rate_limit_response():
+    """Construye la respuesta HTTP 429 preservando el flujo actual del usuario."""
+    from flask import flash, jsonify, redirect, render_template, request, session, url_for
+    from markupsafe import escape
+    from app.auth.token_store import get_remaining_seconds
+
+    if request.is_json or (
+        request.accept_mimetypes.accept_json and not request.accept_mimetypes.accept_html
+    ):
+        return jsonify({"error": "Demasiados intentos. Intente más tarde."}), 429
+
+    flash("Demasiados intentos. Por favor espere antes de continuar.", 'danger')
+    endpoint = request.endpoint
+
+    if endpoint == 'auth.password':
+        step = 2 if (request.form.get('email') or session.get('pw_reset_id_card')) else 1
+        return render_template('auth/password.html', step=step), 429
+
+    if endpoint in ('verify_code', 'auth.resend_code'):
+        raw_email = (session.get('pw_reset_pending_email') or '').strip()
+        if not raw_email:
+            return render_template('auth/password.html', step=1), 429
+        remaining = get_remaining_seconds(raw_email)
+        safe_masked_email = str(escape(mask_email(raw_email)))
+        return render_template('auth/verify_code.html', email=safe_masked_email, remaining=remaining), 429
+
+    if endpoint == 'new_password':
+        return render_template('auth/new_password.html'), 429
+
+    if endpoint == 'auth.resend_activation_from_token':
+        token = (request.view_args or {}).get('token')
+        if token:
+            return redirect(url_for('auth.activate_account', token=token))
+
+    if endpoint != 'auth.login' and request.referrer:
+        return redirect(request.referrer)
+
+    return render_template('auth/login.html'), 429

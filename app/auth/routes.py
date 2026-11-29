@@ -1,7 +1,7 @@
 from flask import current_app, request, jsonify, redirect, url_for, flash, render_template, session, current_app
 from flask_login import login_user, logout_user, login_required, current_user
 from app.auth import auth_bp
-from app.auth.services import authenticate_user, is_user_active
+from app.auth.services import authenticate_user, is_user_active, build_rate_limit_response
 from app.extensions import login_manager, limiter
 from flask_limiter.errors import RateLimitExceeded
 from urllib.parse import urlparse, urljoin
@@ -41,10 +41,7 @@ def is_safe_url(target: str) -> bool:
 
 @auth_bp.errorhandler(RateLimitExceeded)
 def ratelimit_handler(e):
-    if request.is_json or (request.accept_mimetypes.accept_json and not request.accept_mimetypes.accept_html):
-        return jsonify({"error": "Demasiados intentos. Intente más tarde."}), 429
-    flash("Demasiados intentos. Por favor espere antes de continuar.", 'danger')
-    return render_template('auth/login.html'), 429
+    return build_rate_limit_response()
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 @limiter.limit("10 per minute", methods=["POST"])

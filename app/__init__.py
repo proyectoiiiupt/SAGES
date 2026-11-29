@@ -148,10 +148,8 @@ def create_app(config_class=Config) -> Flask:
     
     @app.errorhandler(RateLimitExceeded)
     def handle_rate_limit(e):
-        if request.is_json or (request.accept_mimetypes.accept_json and not request.accept_mimetypes.accept_html):
-            return jsonify({"error": "Demasiados intentos. Intente más tarde."}), 429
-        flash("Demasiados intentos. Por favor espere antes de continuar.", 'danger')
-        return render_template('auth/login.html'), 429
+        from app.auth.services import build_rate_limit_response
+        return build_rate_limit_response()
 
     from flask_wtf.csrf import CSRFError
     @app.errorhandler(CSRFError)
