@@ -1,4 +1,5 @@
 import datetime
+import os
 from flask import Blueprint, render_template, request, abort, redirect, url_for, flash, jsonify, current_app, send_from_directory, session
 from flask_login import login_required, current_user
 from sqlalchemy import or_, func
@@ -817,37 +818,57 @@ def list_requests():
 
     status_pending = get_status_by_code(STATUS_PENDING_CODE)
 
+    page = request.args.get('page', 1, type=int)
+    search_query = request.args.get('search', '').strip()
+
     if not status_pending:
+        pagination = None
         pending_requests = []
-    elif user_role == 'super_admin':
-        pending_requests = (
-            InstitutionalStaff.query
-            .filter_by(status_id=status_pending.id)
-            .order_by(InstitutionalStaff.created_at.desc())
-            .all()
-        )
     else:
-        # Admin Estadal: solo ve solicitudes del estado que tiene asignado
-        admin_state_id = get_user_state_id(current_user)
-        if not admin_state_id:
-            pending_requests = []
-        else:
-            pending_requests = (
-                InstitutionalStaff.query
-                .join(Institution, InstitutionalStaff.institution_id == Institution.id)
-                .join(Parish, Institution.parish_id == Parish.id)
-                .join(Municipality, Parish.municipality_id == Municipality.id)
-                .filter(
-                    InstitutionalStaff.status_id == status_pending.id,
-                    Municipality.state_id == admin_state_id
+        query = (
+            InstitutionalStaff.query
+            .join(Person, InstitutionalStaff.person_id == Person.id)
+            .outerjoin(Institution, InstitutionalStaff.institution_id == Institution.id)
+            .outerjoin(Position, InstitutionalStaff.position_id == Position.id)
+            .filter(InstitutionalStaff.status_id == status_pending.id)
+        )
+
+        if user_role == 'state_admin':
+            # Admin Estadal: solo ve solicitudes del estado que tiene asignado
+            admin_state_id = get_user_state_id(current_user)
+            if not admin_state_id:
+                query = query.filter(InstitutionalStaff.id == 0)
+            else:
+                query = (
+                    query
+                    .join(Parish, Institution.parish_id == Parish.id)
+                    .join(Municipality, Parish.municipality_id == Municipality.id)
+                    .filter(Municipality.state_id == admin_state_id)
                 )
-                .order_by(InstitutionalStaff.created_at.desc())
-                .all()
-            )
+
+        if search_query:
+            clean_digits = ''.join(filter(str.isdigit, search_query))
+            search_pattern = f"%{search_query}%"
+            conditions = [
+                Person.first_name.ilike(search_pattern),
+                Person.last_name.ilike(search_pattern),
+                func.concat(Person.first_name, ' ', Person.last_name).ilike(search_pattern),
+                Person.identification_number.ilike(search_pattern),
+                Institution.institution_name.ilike(search_pattern),
+                Position.name.ilike(search_pattern)
+            ]
+            if clean_digits:
+                conditions.append(Person.identification_number.ilike(f"%{clean_digits}%"))
+            query = query.filter(or_(*conditions))
+
+        pagination = query.order_by(InstitutionalStaff.created_at.desc()).paginate(page=page, per_page=10, error_out=False)
+        pending_requests = pagination.items
 
     return render_template(
         'users/requests_list.html', 
         requests=pending_requests,
+        pagination=pagination,
+        search=search_query,
         current_role=user_role
     )
 
@@ -928,8 +949,6 @@ def serve_evidence(filename):
     except FileNotFoundError:
         abort(404)
 
-import os
-from app.models.staff_evidence_model import StaffEvidence
 
 @users_bp.route('/requests/<int:staff_id>/evidence', methods=['GET'])
 @login_required

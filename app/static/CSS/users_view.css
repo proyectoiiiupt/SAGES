@@ -435,3 +435,21 @@ input:checked + .slider:before {
         gap: 14px;
     }
 }
+
+/* ==========================================================================
+   Contenedor unificado para evitar duplicación de controles en pestañas
+   ========================================================================== */
+.view-card {
+    background: #ffffff;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+}
+
+.view-card .tab-content {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+

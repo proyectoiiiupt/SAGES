@@ -398,3 +398,80 @@
         flex: 1 1 auto;
     }
 }
+
+/* ==========================================================================
+   Bandeja de Solicitudes Pendientes (requests_list.html)
+   ========================================================================== */
+.requests-back-wrapper {
+    margin-top: 15px;
+    margin-bottom: 20px;
+    margin-left: 5px;
+}
+
+.requests-info-banner {
+    background-color: #f0fdf4;
+    color: #166534;
+    padding: 16px 20px;
+    border-radius: 8px;
+    margin-bottom: 24px;
+    font-size: 14px;
+    border-left: 5px solid #16a34a;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.requests-info-banner-icon {
+    flex-shrink: 0;
+}
+
+.requests-actions-group {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+}
+
+.request-location-sub {
+    display: block;
+    font-size: 11px;
+    color: #64748b;
+}
+
+.btn-approve-req,
+.btn-reject-req {
+    padding: 6px 12px;
+    font-size: 13px;
+    border: none;
+    border-radius: 6px;
+    cursor: not-allowed;
+    opacity: 0.5;
+    color: white;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: opacity 0.2s ease, cursor 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-approve-req {
+    background-color: #10b981;
+}
+
+.btn-approve-req:hover:not(:disabled) {
+    background-color: #059669;
+}
+
+.btn-reject-req {
+    background-color: #ef4444;
+}
+
+.btn-reject-req:hover:not(:disabled) {
+    background-color: #dc2626;
+}
+
+.btn-approve-req.unlocked,
+.btn-reject-req.unlocked {
+    cursor: pointer !important;
+    opacity: 1 !important;
+}
