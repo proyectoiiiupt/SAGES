@@ -1,7 +1,7 @@
 from flask import current_app, request, jsonify, redirect, url_for, flash, render_template, session, current_app
 from flask_login import login_user, logout_user, login_required, current_user
 from app.auth import auth_bp
-from app.auth.services import authenticate_user, is_user_active, build_rate_limit_response
+from app.auth.services import authenticate_user, is_user_active, has_status_code, build_rate_limit_response
 from app.extensions import login_manager, limiter
 from flask_limiter.errors import RateLimitExceeded
 from urllib.parse import urlparse, urljoin
@@ -263,7 +263,7 @@ def handle_forbidden(e):
 def password():
     # Si el código ya fue verificado, evitar volver atrás; avanzar a nueva contraseña
     if session.get('pw_reset_verified'):
-        return redirect(url_for('new_password'))
+        return redirect(url_for('auth.new_password'))
 
     if current_user.is_authenticated:
         role_name = 'applicant'
@@ -319,7 +319,7 @@ def password():
             time.sleep(max(0, 0.5 - elapsed))
             
             flash('Si los datos coinciden con nuestros registros, recibirás un correo en breve. En caso de no ver el correo, por favor revisa tu carpeta de Spam o correo no deseado. Si no lo recibes en 5 minutos, verifica que la cédula y el correo ingresados sean los correctos y vuelve a intentarlo.', 'info')
-            return redirect(url_for('verify_code'))
+            return redirect(url_for('auth.verify_code'))
 
         flash('Ingrese su cédula.', 'danger')
         return render_template('auth/password.html', step=1)
@@ -340,7 +340,7 @@ def resend_code():
     remaining = get_remaining_seconds(email)
     if remaining > 60:
         flash(f'Ya tienes un código activo que expira en {remaining} segundos. Espera antes de reenviar.', 'warning')
-        return redirect(url_for('verify_code'))
+        return redirect(url_for('auth.verify_code'))
 
     person = Person.query.filter_by(email=email).first()
     if not person or not is_user_active(person.user):
@@ -359,7 +359,7 @@ def resend_code():
     # Mensaje unificado para evitar enumeración de correos
     flash('Si los datos coinciden con nuestros registros, recibirás un correo en breve. En caso de no ver el correo, por favor revisa tu carpeta de Spam o correo no deseado.', 'info')
 
-    return redirect(url_for('verify_code'))
+    return redirect(url_for('auth.verify_code'))
 
 @auth_bp.route('/cancel-reset', methods=['POST'])
 def cancel_reset():
@@ -402,14 +402,14 @@ def activate_account(token):
 
         if person:
             if person.user:
-                if person.user.status_id == 6:
+                if has_status_code(person.user, 'STAT-006'):
                     is_pending = True
                     if person.user.created_at:
                         if (datetime.now(timezone.utc) - person.user.created_at).total_seconds() > 7 * 86400:
                             is_within_7_days = False
             else:
                 staff_chk = InstitutionalStaff.query.filter_by(person_id=person.id).first()
-                if staff_chk and staff_chk.status_id == 6:
+                if has_status_code(staff_chk, 'STAT-006'):
                     is_pending = True
                     if staff_chk.created_at:
                         if (datetime.now(timezone.utc) - staff_chk.created_at).total_seconds() > 7 * 86400:
@@ -447,7 +447,7 @@ def activate_account(token):
     flow = payload.get('flow', 'applicant')
 
     # Guard: verificar si la cuenta ya fue activada previamente
-    if person.user and person.user.status_id == 1:
+    if is_user_active(person.user):
         flash('Esta cuenta ya fue activada previamente. Por favor inicie sesión.', 'info')
         return redirect(url_for('auth.login'))
 
@@ -467,7 +467,9 @@ def activate_account(token):
     if form.validate_on_submit():
         try:
             active_status = Status.query.filter_by(status_code='STAT-001').first()
-            active_id = active_status.id if active_status else 1
+            if not active_status:
+                raise RuntimeError("Estatus STAT-001 no configurado en la base de datos.")
+            active_id = active_status.id
 
             user = person.user
             if not user:
@@ -552,7 +554,7 @@ def resend_activation_from_token(token):
     flow = payload.get('flow', 'applicant')
 
     # Guard: verificar si ya completó su activación
-    if person.user and person.user.status_id == 1:
+    if is_user_active(person.user):
         flash('Esta cuenta ya fue activada previamente. Por favor inicie sesión.', 'info')
         return redirect(url_for('auth.login'))
 
@@ -599,4 +601,171 @@ def resend_activation_from_token(token):
 
     flash(f'Hemos enviado un nuevo enlace de activación a su correo registrado. En caso de no ver el correo, por favor revise su carpeta de Spam o correo no deseado.', 'success')
     return redirect(url_for('auth.login'))
+
+
+@auth_bp.route('/verify-code', methods=['GET', 'POST'])
+@limiter.limit("10 per 5 minutes", methods=["POST"])
+def verify_code():
+    # Si el código ya fue verificado con éxito, evitar volver atrás; avanzar a nueva contraseña
+    if session.get('pw_reset_verified'):
+        return redirect(url_for('auth.new_password'))
+
+    import re
+    email = session.get('pw_reset_pending_email', '').strip()
+
+    if request.method == 'GET' and not email:
+        # Evitar duplicar alertas si ya viene un mensaje neutro desde /auth/password
+        if not session.get('_flashes'):
+            flash('No hay un proceso de recuperación activo.', 'warning')
+        return redirect(url_for('auth.password'))
+
+    initiated_at = session.get('pw_reset_initiated_at', 0)
+    if time.time() - initiated_at > 600:  # 10 minutos máximo
+        session.clear()
+        flash('La sesión de recuperación ha expirado. Inicie el proceso de nuevo.', 'danger')
+        return redirect(url_for('auth.password'))
+
+    EMAIL_RE = re.compile(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$')
+    if not email or not EMAIL_RE.match(email):
+        flash('Sesión de recuperación inválida o expirada.', 'danger')
+        return redirect(url_for('auth.password'))
+
+    from app.auth.token_store import validate_token_attempt
+
+    if request.method == 'POST':
+        entered_code = request.form.get('code')
+        status = validate_token_attempt(email, entered_code)
+
+        if status == 'VALID':
+            BinnacleService.log_security_event(
+                action_type=AuditAction.CODIGO_VERIFICADO_EXITOSO.value,
+                description='Código de recuperación verificado con éxito',
+                user_identifier=email,
+                status=AuditStatus.COMPLETADO.value
+            )
+
+            # Prevenir Session Fixation regenerando la sesión antes de elevar privilegios
+            old_email = email
+            session.clear()
+
+            session['pw_reset_email'] = old_email
+            session['pw_reset_verified'] = True
+            _p = Person.query.filter_by(email=old_email).first()
+            if _p and _p.user:
+                session['pw_reset_user_id'] = _p.user.id
+            session['_fresh'] = True
+            session.modified = True
+
+            flash('Código verificado exitosamente. Ingrese su nueva contraseña.', 'success')
+            return redirect(url_for('auth.new_password'))
+        elif status == 'BLOCKED':
+            BinnacleService.log_security_event(
+                action_type=AuditAction.CODIGO_VERIFICADO_FALLIDO.value,
+                description='Fallo al verificar código de recuperación (bloqueado por demasiados intentos)',
+                user_identifier=email,
+                status=AuditStatus.FALLIDO.value
+            )
+            flash('Demasiados intentos incorrectos. El código ha sido invalidado. Solicite un reenvío.', 'danger')
+        elif status == 'EXPIRED':
+            BinnacleService.log_security_event(
+                action_type=AuditAction.CODIGO_VERIFICADO_FALLIDO.value,
+                description='Fallo al verificar código de recuperación (token expirado)',
+                user_identifier=email,
+                status=AuditStatus.FALLIDO.value
+            )
+            flash('El código ha expirado (validez de 5 min). Solicite un reenvío.', 'warning')
+        else:
+            BinnacleService.log_security_event(
+                action_type=AuditAction.CODIGO_VERIFICADO_FALLIDO.value,
+                description='Fallo al verificar código de recuperación (código incorrecto)',
+                user_identifier=email,
+                status=AuditStatus.FALLIDO.value
+            )
+            flash('El código es incorrecto. Verifique e intente nuevamente.', 'danger')
+
+    remaining = get_remaining_seconds(email) if email else 0
+
+    if request.method == 'GET' and remaining == 0:
+        flash('Tu código ha expirado o no existe. Solicita un reenvío.', 'warning')
+
+    from app.auth.services import mask_email
+    from markupsafe import escape
+    safe_masked_email = str(escape(mask_email(email)))
+
+    return render_template('auth/verify_code.html', email=safe_masked_email, remaining=remaining)
+
+
+def _get_new_password_user_id():
+    if current_user and current_user.is_authenticated:
+        return str(current_user.id)
+    uid = session.get('pw_reset_user_id')
+    if uid:
+        return str(uid)
+    email = session.get('pw_reset_email') or session.get('pw_reset_pending_email')
+    if email:
+        p = Person.query.filter_by(email=email).first()
+        if p and p.user:
+            session['pw_reset_user_id'] = p.user.id
+            return str(p.user.id)
+    from flask_limiter.util import get_remote_address
+    return get_remote_address()
+
+
+@auth_bp.route('/new-password', methods=['GET', 'POST'])
+@limiter.limit("5 per 10 minutes", methods=["POST"], key_func=_get_new_password_user_id)
+def new_password():
+    if not session.get('pw_reset_verified'):
+        flash('Debe verificar su código antes de cambiar la contraseña.', 'danger')
+        return redirect(url_for('auth.password'))
+
+    email = session.get('pw_reset_email')
+    if not email:
+        flash('Sesión de recuperación inválida.', 'danger')
+        return redirect(url_for('auth.password'))
+
+    import re
+
+    person = Person.query.filter_by(email=email).first()
+    if not person or not is_user_active(person.user):
+        session.pop('pw_reset_verified', None)
+        session.pop('pw_reset_email', None)
+        session.pop('pw_reset_user_id', None)
+        flash('La cuenta asociada no se encuentra activa. Comuníquese con la administración.', 'danger')
+        return redirect(url_for('auth.login'))
+
+    if request.method == 'POST':
+        password = request.form.get('password')
+        password2 = request.form.get('password2')
+        if not password or password != password2:
+            flash('Las contraseñas no coinciden o están vacías.', 'danger')
+            return render_template('auth/new_password.html')
+
+        if len(password) > 128:
+            flash('La contraseña no puede exceder 128 caracteres.', 'danger')
+            return render_template('auth/new_password.html')
+
+        pattern = re.compile(r'^(?=.*[A-Z])(?=.*[0-9])(?=.*[$@.!%*?&]).{8,128}$')
+        if not pattern.match(password):
+            flash('La contraseña no cumple los requisitos de seguridad.', 'danger')
+            return render_template('auth/new_password.html')
+
+        user = person.user
+        from app.utils.password_utils import change_user_password
+        change_user_password(user, password)
+
+        BinnacleService.log_security_event(
+            action_type=AuditAction.CAMBIO_CONTRASENA_RECUPERACION.value,
+            description='Contraseña cambiada exitosamente vía recuperación OTP',
+            user=user,
+            status=AuditStatus.COMPLETADO.value
+        )
+
+        session.pop('pw_reset_verified', None)
+        session.pop('pw_reset_email', None)
+        session.pop('pw_reset_user_id', None)
+
+        flash('Contraseña actualizada. Inicia sesión con tu nueva contraseña.', 'success')
+        return redirect(url_for('auth.login'))
+
+    return render_template('auth/new_password.html')
 

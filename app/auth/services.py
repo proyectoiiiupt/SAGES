@@ -4,9 +4,14 @@ from app.models.person_model import Person
 from typing import Optional, Tuple
 
 
+def has_status_code(entity, code: str) -> bool:
+    """Verifica el status_code de una entidad (User, Staff, etc.) sin depender de IDs."""
+    return bool(entity and getattr(entity, 'status', None) and entity.status.status_code == code)
+
+
 def is_user_active(user: Optional[User]) -> bool:
     """Retorna True únicamente si el usuario existe y su estatus es Activo (STAT-001)."""
-    return bool(user and user.status and user.status.status_code == 'STAT-001')
+    return has_status_code(user, 'STAT-001')
 
 
 def authenticate_user(identifier: str, password: str) -> Tuple[bool, Optional[User], str]:
@@ -66,7 +71,7 @@ def build_rate_limit_response():
         step = 2 if (request.form.get('email') or session.get('pw_reset_id_card')) else 1
         return render_template('auth/password.html', step=step), 429
 
-    if endpoint in ('verify_code', 'auth.resend_code'):
+    if endpoint in ('verify_code', 'auth.verify_code', 'auth.resend_code'):
         raw_email = (session.get('pw_reset_pending_email') or '').strip()
         if not raw_email:
             return render_template('auth/password.html', step=1), 429
@@ -74,7 +79,7 @@ def build_rate_limit_response():
         safe_masked_email = str(escape(mask_email(raw_email)))
         return render_template('auth/verify_code.html', email=safe_masked_email, remaining=remaining), 429
 
-    if endpoint == 'new_password':
+    if endpoint in ('new_password', 'auth.new_password'):
         return render_template('auth/new_password.html'), 429
 
     if endpoint == 'auth.resend_activation_from_token':
