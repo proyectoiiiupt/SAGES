@@ -135,9 +135,10 @@
                 Reenviar Enlace de Activación
             </button>
         </div>
-        {% elif current_role == 'super_admin' %}
+        {% elif current_role in ['super_admin', 'state_admin'] %}
         <div class="user-action-footer" style="display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; border-top: 1px solid #e2e8f0; background-color: #fafafa; min-height: 64px; box-sizing: border-box;">
-            <!-- Switch de Estatus -->
+            <!-- Switch de Estatus (Solo Super Admin) -->
+            {% if current_role == 'super_admin' %}
             <div class="switch-container" style="display: inline-flex; align-items: center; gap: 12px; margin: 0;">
                 <form id="statusForm" action="{{ url_for('users.toggle_status', user_id=user.id) }}" method="POST" style="display: none;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -152,9 +153,12 @@
                     {{ 'Perfil Activo' if ((user.status and user.status.status_code == 'STAT-001') or user.status_id == 1) else 'Perfil Inactivo' }}
                 </span>
             </div>
+            {% else %}
+            <div></div>
+            {% endif %}
 
             <!-- Botón de Edición -->
-            {% if viewed_role != 'super_admin' or user.id == current_user.id %}
+            {% if (current_role == 'super_admin' and (viewed_role != 'super_admin' or user.id == current_user.id)) or current_role == 'state_admin' %}
             <a href="{{ url_for('users.edit_user', user_id=user.id) }}" class="btn-edit-user">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -318,8 +322,10 @@
                 Reenviar Enlace de Activación
             </button>
         </div>
-        {% elif current_role == 'super_admin' %}
+        {% elif current_role in ['super_admin', 'state_admin'] %}
         <div class="user-action-footer" style="display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; border-top: 1px solid #e2e8f0; background-color: #fafafa; min-height: 64px; box-sizing: border-box;">
+            <!-- Switch de Estatus (Solo Super Admin) -->
+            {% if current_role == 'super_admin' %}
             <div class="switch-container" style="display: inline-flex; align-items: center; gap: 12px; margin: 0;">
                 <label class="switch" style="position: relative; display: inline-block; width: 46px; height: 24px; margin-bottom: 0; flex-shrink: 0;">
                     <input type="checkbox" id="status-switch-corp" {% if (user.status and user.status.status_code == 'STAT-001') or user.status_id == 1 %}checked{% endif %} data-status="{{ user.status.status_code if user.status else ('STAT-001' if user.status_id == 1 else 'STAT-002') }}" data-is-self="{{ 'true' if user.id == current_user.id else 'false' }}" data-is-super-admin="{{ 'true' if viewed_role == 'super_admin' else 'false' }}">
@@ -329,8 +335,12 @@
                     {{ 'Perfil Activo' if ((user.status and user.status.status_code == 'STAT-001') or user.status_id == 1) else 'Perfil Inactivo' }}
                 </span>
             </div>
+            {% else %}
+            <div></div>
+            {% endif %}
 
-            {% if viewed_role != 'super_admin' or user.id == current_user.id %}
+            <!-- Botón de Edición -->
+            {% if (current_role == 'super_admin' and (viewed_role != 'super_admin' or user.id == current_user.id)) or current_role == 'state_admin' %}
             <a href="{{ url_for('users.edit_user', user_id=user.id) }}" class="btn-edit-user">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
