@@ -1,5 +1,5 @@
-from flask import current_app, request, jsonify, redirect, url_for, flash, render_template, session, current_app
-from flask_login import login_user, logout_user, login_required, current_user
+from flask import current_app, request, jsonify, redirect, url_for, flash, render_template, session
+from flask_login import login_user, logout_user, current_user
 from app.auth import auth_bp
 from app.auth.services import (
     authenticate_user,
@@ -23,7 +23,6 @@ from app.models.person_model import Person
 from app.auth.token_store import set_token, get_remaining_seconds, invalidate_token
 from app.auth.forms import ActivationPasswordForm
 from app.utils.activation_utils import (
-    verify_activation_token,
     inspect_activation_token,
     generate_activation_token
 )
@@ -37,7 +36,7 @@ from app.models.status_model import Status
 from app.models.company_staff_model import CompanyStaff
 from app.pre_registration.services import _generate_short_code
 from app.binnacle.services import BinnacleService
-from app.binnacle.types import AuditAction, AuditStatus, AuditModule
+from app.binnacle.types import AuditAction, AuditStatus
 
 def is_safe_url(target: str) -> bool:
     """Verifica que la URL de redirección sea del mismo host."""

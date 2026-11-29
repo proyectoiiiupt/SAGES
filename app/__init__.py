@@ -61,7 +61,9 @@ def create_app(config_class=Config) -> Flask:
     def inject_user_role():
         from flask_login import current_user
         def get_user_role():
-            if current_user and getattr(current_user, 'is_authenticated', False) and getattr(current_user, 'roles_assoc', None):
+            if not (current_user and getattr(current_user, 'is_authenticated', False)):
+                return None
+            if getattr(current_user, 'roles_assoc', None):
                 return current_user.roles_assoc[0].role.name
             return 'applicant'
         return dict(user_role=get_user_role(), current_year=datetime.now().year)
