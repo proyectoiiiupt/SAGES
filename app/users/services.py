@@ -22,6 +22,7 @@ from app.models.state_model import State
 from app.models.institution_model import Institution
 from app.models.status_model import Status
 from sqlalchemy import or_, func
+from sqlalchemy.orm import joinedload, selectinload
 from app.utils.password_utils import change_user_password
 from app.binnacle.services import BinnacleService
 from app.binnacle.types import AuditAction, AuditModule, AuditStatus
@@ -403,7 +404,15 @@ class UserService:
                 else:
                     query = query.filter(User.status_id == int(filter_status))
 
-        # 8. Paginación y enriquecimiento de datos
+        # 8. Carga ansiosa (Eager Loading) con joinedload y selectinload para eliminar consultas N+1
+        query = query.options(
+            joinedload(User.status),
+            joinedload(User.roles_assoc).joinedload(RoleUser.role),
+            joinedload(User.person).selectinload(Person.institutional_staff).joinedload(InstitutionalStaff.institution).joinedload(Institution.parish).joinedload(Parish.municipality).joinedload(Municipality.state),
+            joinedload(User.person).selectinload(Person.company_staff).joinedload(CompanyStaff.place).joinedload(Place.company),
+            joinedload(User.person).selectinload(Person.company_staff).joinedload(CompanyStaff.place).joinedload(Place.parish).joinedload(Parish.municipality).joinedload(Municipality.state)
+        )
+
         pagination = query.order_by(User.id.desc()).paginate(page=page, per_page=per_page, error_out=False)
         users_list = pagination.items
 
@@ -419,7 +428,10 @@ class UserService:
                 id_num = getattr(u.person, 'identification_number', getattr(u.person, 'id_card', ''))
                 u.formatted_id = format_identification(id_type, id_num)
 
-                inst_staff = InstitutionalStaff.query.filter_by(person_id=u.person.id).first()
+                # Uso de relaciones ya precargadas en memoria por eager loading (0 consultas SQL adicionales)
+                inst_staffs = getattr(u.person, 'institutional_staff', None)
+                inst_staff = inst_staffs[0] if (inst_staffs and len(inst_staffs) > 0) else None
+
                 if inst_staff and inst_staff.institution:
                     u.institution_name = inst_staff.institution.institution_name
                     if inst_staff.institution.parish:
@@ -428,7 +440,9 @@ class UserService:
                             u.municipality_name = inst_staff.institution.parish.municipality.name
                             u.state_name = inst_staff.institution.parish.municipality.state.name
                 else:
-                    comp_staff = CompanyStaff.query.filter_by(person_id=u.person.id).first()
+                    comp_staffs = getattr(u.person, 'company_staff', None)
+                    comp_staff = comp_staffs[0] if (comp_staffs and len(comp_staffs) > 0) else None
+
                     if comp_staff and comp_staff.place:
                         if comp_staff.place.company:
                             u.institution_name = comp_staff.place.company.company_name
