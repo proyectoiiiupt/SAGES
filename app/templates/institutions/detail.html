@@ -26,6 +26,7 @@ Accesible para usuarios con roles super_admin, state_admin y applicant.
             Volver al inicio
         </a>
         <div class="page-actions-right">
+            {% if institution.status and institution.status.status_code == 'STAT-001' %}
             <a href="{{ url_for('institutions.edit_institution', institution_id=institution.id) }}" class="btn-edit"
                 title="Editar datos de contacto">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -35,6 +36,18 @@ Accesible para usuarios con roles super_admin, state_admin y applicant.
                 </svg>
                 Editar datos
             </a>
+            {% else %}
+            <button class="btn-edit" disabled
+                style="opacity: 0.55; cursor: not-allowed; background-color: #6b7280; border-color: #6b7280;"
+                title="Institución inactiva: la edición de datos está suspendida.">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+                Editar datos (Inactivo)
+            </button>
+            {% endif %}
             <a href="{{ url_for('institutions.view_institution_users', institution_id=institution.id) }}"
                 class="btn-view-users" title="Ver usuarios afiliados">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"

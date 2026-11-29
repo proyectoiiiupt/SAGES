@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    ESTILOS DE VISTA: DETALLE DE INSTITUCIONES (institutions-detail.css)
    SAGES | Recuadros oscurecidos y diseño institucional estandarizado
    ========================================================================== */
@@ -68,7 +68,7 @@
     box-sizing: border-box;
 }
 
-.btn-edit:hover {
+.btn-edit:hover:not(:disabled) {
     background: linear-gradient(135deg, #006956 0%, #059669 100%);
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(0, 120, 101, 0.35);
