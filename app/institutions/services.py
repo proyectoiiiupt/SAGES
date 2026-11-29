@@ -1000,7 +1000,7 @@ def update_institution_contact_infrastructure(institution_id, institution_data, 
                 'institution_scope_id': institution.institution_scope_id,
                 'institution_dependency_id': institution.institution_dependency_id,
                 'parish_id': institution.parish_id,
-                'educational_levels': [lvl.name for lvl in selected_levels] if selected_levels else old_values.get('educational_levels', [])
+                'educational_levels': [lvl.name for lvl in selected_levels] if 'educational_levels' in filtered_data else old_values.get('educational_levels', [])
             })
         if user_role == 'super_admin':
             new_values['plantel_code'] = institution.plantel_code
