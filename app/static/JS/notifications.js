@@ -11,22 +11,57 @@ document.addEventListener("DOMContentLoaded", function () {
     let pollingInterval = 15000; // 15 seconds
     let pollingTimer = null;
     let previousUnreadCount = null;
+    let sessionRedirecting = false;
+
+    function handleSessionEnded(data) {
+        if (sessionRedirecting) return;
+        sessionRedirecting = true;
+        stopPolling();
+
+        const rawError = (data && typeof data.error === 'string') ? data.error.trim() : '';
+        const isGenericUnauthorized = !rawError || rawError === 'Authentication required.';
+        const message = isGenericUnauthorized
+            ? 'Tu sesión ha expirado por inactividad. Por favor, inicia sesión nuevamente.'
+            : rawError;
+        const isInactive = Boolean(data && data.account_inactive);
+
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: isInactive ? 'error' : 'warning',
+                title: isInactive ? 'Cuenta Inhabilitada' : 'Sesión Finalizada',
+                text: message,
+                confirmButtonText: 'Ir al Inicio de Sesión',
+                confirmButtonColor: '#1c3d73',
+                allowOutsideClick: false,
+                allowEscapeKey: false
+            }).then(() => {
+                window.location.href = '/auth/login';
+            });
+        } else {
+            window.location.href = '/auth/login';
+        }
+    }
 
     // Smart Polling
     function fetchUnreadCount() {
-        if (document.hidden) return; // Do not poll if page is hidden
+        if (document.hidden || sessionRedirecting) return; // Do not poll if page is hidden or redirecting
 
         fetch('/notifications/api/unread-count', {
             headers: {
                 'Accept': 'application/json'
             }
         })
-        .then(response => {
-            // Si la sesión expiró o fue desplazada (HTTP 401), redirigir de inmediato al login
+        .then(async response => {
+            // Si la sesión expiró (30 min), fue desplazada o la cuenta fue inactivada (HTTP 401)
             if (response.status === 401) {
-                stopPolling();
-                window.location.href = '/auth/login';
-                return;
+                let errData = null;
+                try {
+                    errData = await response.json();
+                } catch (_) {
+                    errData = null;
+                }
+                handleSessionEnded(errData);
+                return null;
             }
             if (!response.ok || response.redirected) {
                 stopPolling();
@@ -35,6 +70,7 @@ document.addEventListener("DOMContentLoaded", function () {
             return response.json();
         })
             .then(data => {
+                if (!data) return;
                 if (data.unread_count > 0) {
                     badge.innerText = data.unread_count > 99 ? '99+' : data.unread_count;
                     badge.style.display = 'block';

@@ -272,6 +272,9 @@
         <!-- Switch de Estatus (Solo Super Admin) -->
         {% if current_role == 'super_admin' %}
         <div class="switch-container">
+            <form id="statusForm" action="{{ url_for('users.toggle_status', user_id=user.id) }}" method="POST" hidden>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            </form>
             <label class="switch">
                 <input type="checkbox" id="status-switch" {% if (user.status and user.status.status_code == 'STAT-001') or user.status_id == 1 %}checked{% endif %} data-status="{{ user.status.status_code if user.status else ('STAT-001' if user.status_id == 1 else 'STAT-002') }}" data-is-self="{{ 'true' if user.id == current_user.id else 'false' }}" data-is-super-admin="{{ 'true' if viewed_role == 'super_admin' else 'false' }}">
                 <span class="slider"></span>
