@@ -18,7 +18,10 @@ from app.models.role_user_model import RoleUser
 from app.models.company_model import Company
 from app.models.parish_model import Parish
 from app.models.municipality_model import Municipality
+from app.models.state_model import State
+from app.models.institution_model import Institution
 from app.models.status_model import Status
+from sqlalchemy import or_, func
 from app.utils.password_utils import change_user_password
 from app.binnacle.services import BinnacleService
 from app.binnacle.types import AuditAction, AuditModule, AuditStatus
@@ -174,6 +177,7 @@ def get_user_profile_data(user: User) -> Dict[str, Any]:
             
             plantel_code = getattr(inst, 'plantel_code', None)
             corp_data = {
+                'institution_id': inst.id if inst else None,
                 'entity_type': 'institution',
                 'title': 'Información de Institución',
                 'id_card': plantel_code if plantel_code else 'N/A',
@@ -251,6 +255,198 @@ def get_user_profile_data(user: User) -> Dict[str, Any]:
         'is_active': is_active,
         'corp_data': corp_data,
     }
+
+
+class UserService:
+    """
+    Servicio de alto nivel para operaciones de consulta, filtrado y lógica de negocio de usuarios.
+    Centraliza las responsabilidades complejas para mantener los controladores (routes) delgados y limpios.
+    """
+
+    @staticmethod
+    def get_user_profile(user: User) -> Dict[str, Any]:
+        """Delega a get_user_profile_data para mantener compatibilidad orientada a servicios."""
+        return get_user_profile_data(user)
+
+    @staticmethod
+    def get_users_list_data(
+        current_user: User,
+        user_role: str,
+        page: int = 1,
+        filters: Optional[Dict[str, str]] = None,
+        per_page: int = 10
+    ) -> Dict[str, Any]:
+        """
+        Construye la consulta dinámica, aplica filtros territoriales/jerárquicos,
+        ejecuta la paginación y enriquece cada usuario con sus datos institucionales/geográficos.
+        """
+        if filters is None:
+            filters = {}
+
+        search_query = (filters.get('search') or '').strip()
+        filter_role = filters.get('role') or ''
+        filter_status = filters.get('status') or ''
+        filter_state = filters.get('state') or ''
+        filter_municipality = filters.get('municipality') or ''
+        filter_parish = filters.get('parish') or ''
+
+        # 1. Catálogos base
+        db_roles = Role.query.all()
+        db_states = State.query.all()
+        db_municipalities = []
+        db_parishes = []
+
+        for r in db_roles:
+            if r.name == 'super_admin':
+                r.translated_name = 'Super Admin'
+            elif r.name == 'state_admin':
+                r.translated_name = 'Admin Estadal'
+            elif r.name in ['director', 'directora', 'applicant']:
+                r.translated_name = 'Solicitante'
+            else:
+                r.translated_name = r.name.title()
+
+        query = User.query.outerjoin(Person)
+
+        # 2. Control jerárquico: Admin Estadal solo ve solicitantes
+        if user_role == 'state_admin':
+            applicant_roles = [r.id for r in db_roles if r.name in ['applicant', 'director', 'directora']]
+            if applicant_roles:
+                conditions = [User.roles_assoc.any(role_id=r_id) for r_id in applicant_roles]
+                query = query.filter(or_(*conditions))
+
+        # 3. Determinación de jurisdicción territorial
+        target_state_id = None
+        if user_role == 'state_admin':
+            target_state_id = get_user_state_id(current_user)
+        elif user_role == 'super_admin' and filter_state and str(filter_state).isdigit():
+            target_state_id = int(filter_state)
+
+        # 4. Filtros dinámicos territoriales (Estado -> Municipio -> Parroquia)
+        if target_state_id:
+            db_municipalities = Municipality.query.filter_by(state_id=target_state_id).all()
+
+            if filter_municipality and str(filter_municipality).isdigit():
+                db_parishes = Parish.query.filter_by(municipality_id=int(filter_municipality)).all()
+            else:
+                db_parishes = []
+
+            if filter_parish and str(filter_parish).isdigit():
+                parish_ids = [int(filter_parish)]
+            elif filter_municipality and str(filter_municipality).isdigit():
+                m_parishes = Parish.query.filter_by(municipality_id=int(filter_municipality)).all()
+                parish_ids = [p.id for p in m_parishes]
+            else:
+                all_m_ids = [m.id for m in db_municipalities]
+                parish_ids = [p.id for p in Parish.query.filter(Parish.municipality_id.in_(all_m_ids)).all()] if all_m_ids else []
+
+            if parish_ids:
+                inst_staffs = InstitutionalStaff.query.join(Institution).filter(Institution.parish_id.in_(parish_ids)).all()
+                comp_staffs = CompanyStaff.query.join(Place).filter(Place.parish_id.in_(parish_ids)).all()
+
+                valid_person_ids = [staff.person_id for staff in inst_staffs] + [staff.person_id for staff in comp_staffs]
+                query = query.filter(User.person_id.in_(valid_person_ids))
+            else:
+                query = query.filter(User.id == 0)
+        elif user_role == 'state_admin' and not target_state_id:
+            query = query.filter(User.id == 0)
+
+        # 5. Filtro de búsqueda por texto o cédula
+        if search_query:
+            clean_digits = ''.join(filter(str.isdigit, search_query))
+            search_pattern = f"%{search_query}%"
+            if search_query.isdigit():
+                query = query.filter(
+                    (Person.identification_number.ilike(search_pattern)) |
+                    (User.user_name.ilike(search_pattern))
+                )
+            else:
+                conditions = [
+                    User.user_name.ilike(search_pattern),
+                    Person.first_name.ilike(search_pattern),
+                    Person.last_name.ilike(search_pattern),
+                    func.concat(Person.first_name, ' ', Person.last_name).ilike(search_pattern),
+                    Person.identification_number.ilike(search_pattern)
+                ]
+                if clean_digits:
+                    digits_pattern = f"%{clean_digits}%"
+                    conditions.append(Person.identification_number.ilike(digits_pattern))
+                    conditions.append(User.user_name.ilike(digits_pattern))
+                query = query.filter(or_(*conditions))
+
+        # 6. Filtro por Rol (Super Admin)
+        if user_role == 'super_admin' and filter_role and str(filter_role).isdigit():
+            query = query.filter(User.roles_assoc.any(role_id=int(filter_role)))
+
+        # 7. Filtro por Estatus
+        if filter_status:
+            target_status = None
+            if filter_status.startswith('STAT-'):
+                target_status = get_status_by_code(filter_status)
+                if target_status:
+                    query = query.filter(User.status_id == target_status.id)
+                else:
+                    query = query.filter(User.id == 0)
+            elif str(filter_status).isdigit():
+                legacy_code_map = {
+                    1: STATUS_ACTIVE_CODE,
+                    2: STATUS_INACTIVE_CODE,
+                    4: STATUS_PENDING_CODE,
+                    6: STATUS_IN_PROGRESS_CODE
+                }
+                mapped_code = legacy_code_map.get(int(filter_status))
+                if mapped_code:
+                    target_status = get_status_by_code(mapped_code)
+                    if target_status:
+                        query = query.filter(User.status_id == target_status.id)
+                    else:
+                        query = query.filter(User.status_id == int(filter_status))
+                else:
+                    query = query.filter(User.status_id == int(filter_status))
+
+        # 8. Paginación y enriquecimiento de datos
+        pagination = query.order_by(User.id.desc()).paginate(page=page, per_page=per_page, error_out=False)
+        users_list = pagination.items
+
+        for u in users_list:
+            u.state_name = "Sin Asignar"
+            u.institution_name = "N/A"
+            u.municipality_name = "N/A"
+            u.parish_name = "N/A"
+            u.formatted_id = "N/A"
+
+            if u.person:
+                id_type = getattr(u.person, 'identification_type', 'V')
+                id_num = getattr(u.person, 'identification_number', getattr(u.person, 'id_card', ''))
+                u.formatted_id = format_identification(id_type, id_num)
+
+                inst_staff = InstitutionalStaff.query.filter_by(person_id=u.person.id).first()
+                if inst_staff and inst_staff.institution:
+                    u.institution_name = inst_staff.institution.institution_name
+                    if inst_staff.institution.parish:
+                        u.parish_name = inst_staff.institution.parish.name
+                        if inst_staff.institution.parish.municipality:
+                            u.municipality_name = inst_staff.institution.parish.municipality.name
+                            u.state_name = inst_staff.institution.parish.municipality.state.name
+                else:
+                    comp_staff = CompanyStaff.query.filter_by(person_id=u.person.id).first()
+                    if comp_staff and comp_staff.place:
+                        if comp_staff.place.company:
+                            u.institution_name = comp_staff.place.company.company_name
+                        if comp_staff.place.parish:
+                            u.parish_name = comp_staff.place.parish.name
+                            if comp_staff.place.parish.municipality:
+                                u.municipality_name = comp_staff.place.parish.municipality.name
+                                u.state_name = comp_staff.place.parish.municipality.state.name
+
+        return {
+            'users': users_list,
+            'pagination': pagination,
+            'db_roles': db_roles,
+            'db_states': db_states,
+            'db_municipalities': db_municipalities,
+            'db_parishes': db_parishes
+        }
 
 
 def update_user_contact(user: User, email: str, mobile: str, phone: str) -> Tuple[bool, str]:
