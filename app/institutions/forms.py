@@ -269,13 +269,13 @@ _EMAIL_RE = re.compile(
     r'^[A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+'
     r'@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$'
 )
-_CEDULA_RE = re.compile(r'^[VEve]-?\d{6,8}$')
+_CEDULA_RE = re.compile(r'^\d{7,8}$')
 
 
 class InstitutionInvitationForm(FlaskForm):
     """
     Formulario WTForm para invitar a un colaborador a la institución.
-    Valida formato de correo electrónico y cédula venezolana en el backend
+    Valida formato de correo electrónico y cédula en el backend
     antes de que el servicio procese la invitación.
     """
     email = StringField(
@@ -290,7 +290,7 @@ class InstitutionInvitationForm(FlaskForm):
         'Cédula de Identidad',
         validators=[
             DataRequired(message='La cédula de identidad es obligatoria'),
-            Length(max=12, message='La cédula no puede exceder 12 caracteres'),
+            Length(min=7, max=8, message='La cédula debe tener entre 7 y 8 dígitos'),
         ]
     )
 
@@ -311,13 +311,11 @@ class InstitutionInvitationForm(FlaskForm):
             )
 
     def validate_identification_number(self, field):
-        """Valida formato de cédula venezolana: V-1234567 o E-12345678."""
-        value = (field.data or '').strip().upper().replace('-', '')
-        # Normalizar: aceptar con o sin guion
-        normalizado = field.data.strip().upper()
-        if not _CEDULA_RE.match(normalizado) and not re.match(r'^[VE]\d{6,8}$', value):
+        """Valida que la cédula sea numérica de 7 a 8 dígitos."""
+        value = (field.data or '').strip()
+        if not _CEDULA_RE.match(value):
             raise ValidationError(
-                'Formato de cédula inválido. Use V-1234567 o E-12345678.'
+                'Formato de cédula inválido. La cédula debe tener entre 7 y 8 dígitos numéricos.'
             )
 
     def __init__(self, *args, positions=None, **kwargs):

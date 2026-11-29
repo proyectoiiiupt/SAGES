@@ -1043,7 +1043,7 @@ _INVITE_EMAIL_RE = re.compile(
     r'^[A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+'
     r'@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$'
 )
-_INVITE_CEDULA_RE = re.compile(r'^[VEve]-?\d{6,8}$')
+_INVITE_CEDULA_RE = re.compile(r'^\d{7,8}$')
 
 
 def create_institution_invitation(institution_id, invited_by_user, email, identification_number, position_id):
@@ -1070,11 +1070,10 @@ def create_institution_invitation(institution_id, invited_by_user, email, identi
             'El formato del correo electrónico no es válido (Ej: usuario@dominio.com).'
         )
 
-    # --- Validación de formato de cédula venezolana (backend, defensa en profundidad) ---
-    _cedula_norm = identification_number.upper().replace('-', '')
-    if not re.match(r'^[VE]\d{6,8}$', _cedula_norm):
+    # --- Validación de formato de cédula (backend, defensa en profundidad) ---
+    if not _INVITE_CEDULA_RE.match(identification_number):
         raise ValueError(
-            'Formato de cédula inválido. Use V-1234567 o E-12345678.'
+            'Formato de cédula inválido. La cédula debe tener entre 7 y 8 dígitos numéricos.'
         )
 
     # La cédula y el correo no deben pertenecer a un usuario existente.
