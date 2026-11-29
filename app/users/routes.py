@@ -861,7 +861,7 @@ def list_requests():
                 conditions.append(Person.identification_number.ilike(f"%{clean_digits}%"))
             query = query.filter(or_(*conditions))
 
-        pagination = query.order_by(InstitutionalStaff.created_at.desc()).paginate(page=page, per_page=10, error_out=False)
+        pagination = query.order_by(InstitutionalStaff.created_at.desc()).paginate(page=page, per_page=15, error_out=False)
         pending_requests = pagination.items
 
     return render_template(
