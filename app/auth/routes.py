@@ -103,7 +103,10 @@ def login():
 
             session_token = secrets.token_hex(32)
             session['session_token'] = session_token
-            session.permanent = remember_me
+            # CU-03 Alt 02: Todas las sesiones (con o sin Recordarme) son permanentes para
+            # que Flask aplique PERMANENT_SESSION_LIFETIME (30 min de inactividad).
+            session.permanent = True
+            session['last_activity'] = datetime.now(timezone.utc).timestamp()
             login_user(user, remember=remember_me)
 
             from app.auth.session_store import set_active_session

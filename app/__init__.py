@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import Flask, redirect, url_for, request, flash, render_template, session, jsonify, g
 from flask_limiter.errors import RateLimitExceeded
 from app.config import Config
@@ -488,8 +488,36 @@ def create_app(config_class=Config) -> Flask:
             )
 
         # 4. Si se autenticó por 'Recordarme' y la sesión de 30 min expiró, restaurar en session
+        now_ts = datetime.now(timezone.utc).timestamp()
         if not session.get('session_token') and client_token:
+            session.permanent = True
             session['session_token'] = client_token
+            session['last_activity'] = now_ts
+
+        # 5. Control de inactividad (CU-03 Alt 02 — 30 min) para sesiones estándar (sin Recordarme).
+        # El polling pasivo de notificaciones no debe reiniciar el reloj de inactividad del usuario.
+        is_remembered_session = bool(request.cookies.get('sages_session_token'))
+        is_passive_polling = request.endpoint in {'notifications.api_unread_count'}
+
+        if not is_remembered_session:
+            last_activity = session.get('last_activity')
+            idle_limit = app.permanent_session_lifetime.total_seconds()
+            if last_activity is not None and (now_ts - float(last_activity)) > idle_limit:
+                from app.auth.session_store import clear_active_session
+                try:
+                    clear_active_session(current_user.id, client_token)
+                except Exception:
+                    pass
+
+                return _force_logout_response(
+                    msg='Tu sesión ha expirado por inactividad. Por favor, inicia sesión nuevamente.',
+                    flash_category='warning',
+                    log_description='Sesión cerrada automáticamente por inactividad (30 minutos)',
+                    user_real=user_real
+                )
+
+        if not is_passive_polling or 'last_activity' not in session:
+            session['last_activity'] = now_ts
 
     @app.after_request
     def add_security_headers(response):
