@@ -342,11 +342,13 @@ class UserService:
                 parish_ids = [p.id for p in Parish.query.filter(Parish.municipality_id.in_(all_m_ids)).all()] if all_m_ids else []
 
             if parish_ids:
-                inst_staffs = InstitutionalStaff.query.join(Institution).filter(Institution.parish_id.in_(parish_ids)).all()
-                comp_staffs = CompanyStaff.query.join(Place).filter(Place.parish_id.in_(parish_ids)).all()
+                inst_subquery = InstitutionalStaff.query.with_entities(InstitutionalStaff.person_id).join(Institution).filter(Institution.parish_id.in_(parish_ids))
+                comp_subquery = CompanyStaff.query.with_entities(CompanyStaff.person_id).join(Place).filter(Place.parish_id.in_(parish_ids))
 
-                valid_person_ids = [staff.person_id for staff in inst_staffs] + [staff.person_id for staff in comp_staffs]
-                query = query.filter(User.person_id.in_(valid_person_ids))
+                query = query.filter(or_(
+                    User.person_id.in_(inst_subquery),
+                    User.person_id.in_(comp_subquery)
+                ))
             else:
                 query = query.filter(User.id == 0)
         elif user_role == 'state_admin' and not target_state_id:
