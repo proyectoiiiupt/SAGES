@@ -390,7 +390,8 @@ def toggle_institution_status(institution_id):
             record_id=institution.id,
             status=AuditStatus.MODIFICADO.value,
             old_values={'status_id': old_status_id, 'status': old_status_name},
-            new_values={'status_id': institution.status_id, 'status': new_status}
+            new_values={'status_id': institution.status_id, 'status': new_status},
+            session_instance=db.session
         )
 
         db.session.commit()
@@ -1002,16 +1003,19 @@ def update_institution_contact_infrastructure(institution_id, institution_data, 
         if user_role == 'super_admin':
             new_values['plantel_code'] = institution.plantel_code
 
-        BinnacleService.create_log_entry(
-            module=AuditModule.INSTITUTIONS.value,
-            action_type=AuditAction.ACTUALIZAR_INFRAESTRUCTURA.value,
-            description=f'Actualización de datos y localización del plantel {institution.plantel_code} efectuada por {modificado_por}',
-            target_table='sages.institutions',
-            record_id=institution.id,
-            status=AuditStatus.MODIFICADO.value,
-            old_values=old_values,
-            new_values=new_values
-        )
+        try:
+            BinnacleService.create_log_entry(
+                module=AuditModule.INSTITUTIONS.value,
+                action_type=AuditAction.ACTUALIZAR_INFRAESTRUCTURA.value,
+                description=f'Actualización de datos y localización del plantel {institution.plantel_code} efectuada por {modificado_por}',
+                target_table='sages.institutions',
+                record_id=institution.id,
+                status=AuditStatus.MODIFICADO.value,
+                old_values=old_values,
+                new_values=new_values
+            )
+        except Exception:
+            current_app.logger.error("Error registrando entrada en bitácora tras edición institucional", exc_info=True)
 
         try:
             if len(changed_fields) > 1:
