@@ -17,19 +17,6 @@
         </a>
     </div>
 
-    <!-- Mensajes Flash Server-side -->
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            <div class="flash-messages" style="max-width: 800px; margin: 0 auto;">
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ category }}" style="padding: 1rem; margin-bottom: 1rem; border-radius: 8px; background-color: {% if category == 'success' %}#d1fae5{% else %}#fee2e2{% endif %}; color: {% if category == 'success' %}#065f46{% else %}#991b1b{% endif %}; border: 1px solid {% if category == 'success' %}#a7f3d0{% else %}#fecaca{% endif %};">
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            </div>
-        {% endif %}
-    {% endwith %}
-
     <div class="wizard-container">
         <div class="wizard-header">
             <h2>Alta de Usuario Administrativo</h2>
@@ -190,4 +177,38 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', filename='JS/users_register.js') }}?v=7"></script>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                if (typeof Swal !== 'undefined') {
+                    {% for category, message in messages %}
+                        let iconType = '{{ category }}';
+                        let titleText = 'Notificación';
+
+                        if (iconType === 'success') {
+                            titleText = '¡Éxito!';
+                        } else if (iconType === 'error' || iconType === 'danger') {
+                            iconType = 'error';
+                            titleText = '¡Atención!';
+                        } else if (iconType === 'warning') {
+                            titleText = 'Advertencia';
+                        } else {
+                            iconType = 'info';
+                        }
+
+                        Swal.fire({
+                            title: titleText,
+                            text: {{ message | tojson }},
+                            icon: iconType,
+                            confirmButtonColor: '#007865',
+                            confirmButtonText: 'Aceptar'
+                        });
+                    {% endfor %}
+                }
+            });
+        </script>
+    {% endif %}
+{% endwith %}
 {% endblock %}
