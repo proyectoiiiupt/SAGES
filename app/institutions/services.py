@@ -291,7 +291,7 @@ def get_filter_options(user=None):
             try:
                 user_state_info = get_user_state_info(user)
             except Exception as e:
-                current_app.logger.error("Error obteniendo información del estado en get_all_institutions", exc_info=True)
+                current_app.logger.error("Error obteniendo información del estado en get_filter_options", exc_info=True)
                 user_state_info = None
 
         if user_state_info:
@@ -492,7 +492,9 @@ def _send_inactivation_email_to_representative(institution):
                 break
 
     if not representative:
-        print(f"[INFO] Institución {institution.institution_code}: sin representante con correo para notificación de inactivación.")
+        current_app.logger.info(
+            f"Institución {institution.institution_code}: sin representante con correo para notificación de inactivación."
+        )
         return
 
     person = representative.person
