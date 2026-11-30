@@ -498,10 +498,25 @@ def activate_account(token):
         flash('Esta cuenta ya fue activada previamente. Por favor inicie sesión.', 'info')
         return redirect(url_for('auth.login'))
 
+    # Guard: si el usuario ya existe, solo permitir activación cuando está pendiente (STAT-006)
+    if person.user and not has_status_code(person.user, 'STAT-006'):
+        BinnacleService.log_security_event(
+            action_type=AuditAction.ACTIVACION_TOKEN_INVALIDO.value,
+            description='Intento de activación sobre cuenta no elegible (no se encuentra pendiente STAT-006)',
+            user=person.user,
+            status=AuditStatus.FALLIDO.value
+        )
+        flash('El enlace de activación ya no es válido. Si necesita asistencia, comuníquese con la administración.', 'danger')
+        return redirect(url_for('auth.login'))
+
     if flow == 'applicant':
         staff = InstitutionalStaff.query.get_or_404(payload['staff_id'])
     else:
         staff = CompanyStaff.query.get_or_404(payload['staff_id'])
+
+    if not person.user and not has_status_code(staff, 'STAT-006'):
+        flash('El enlace de activación ya no es válido. Si necesita asistencia, comuníquese con la administración.', 'danger')
+        return redirect(url_for('auth.login'))
 
     # Guard de vigencia máxima de 7 días (con respaldo en staff.created_at si person.user aún no existe)
     ref_date = (
@@ -609,10 +624,25 @@ def resend_activation_from_token(token):
         flash('Esta cuenta ya fue activada previamente. Por favor inicie sesión.', 'info')
         return redirect(url_for('auth.login'))
 
+    # Guard: si el usuario ya existe, solo permitir renovación cuando está pendiente (STAT-006)
+    if person.user and not has_status_code(person.user, 'STAT-006'):
+        BinnacleService.log_security_event(
+            action_type=AuditAction.ACTIVACION_TOKEN_INVALIDO.value,
+            description='Intento de renovación de enlace sobre cuenta no elegible (no se encuentra pendiente STAT-006)',
+            user=person.user,
+            status=AuditStatus.FALLIDO.value
+        )
+        flash('El enlace de activación ya no es válido. Si necesita asistencia, comuníquese con la administración.', 'danger')
+        return redirect(url_for('auth.login'))
+
     if flow == 'applicant':
         staff = InstitutionalStaff.query.get(payload.get('staff_id'))
     else:
         staff = CompanyStaff.query.get(payload.get('staff_id'))
+
+    if not person.user and not has_status_code(staff, 'STAT-006'):
+        flash('El enlace de activación ya no es válido. Si necesita asistencia, comuníquese con la administración.', 'danger')
+        return redirect(url_for('auth.login'))
 
     # Guard de vigencia máxima de 7 días (con respaldo en staff.created_at si person.user aún no existe)
     ref_date = (
