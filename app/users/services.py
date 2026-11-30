@@ -5,6 +5,7 @@ Lógica de negocio para consulta de perfil, edición de contacto y actualizació
 import re
 import threading
 from typing import Tuple, Dict, Any, Optional
+from flask import current_app
 from app.extensions import db, bcrypt
 from app.models.user_model import User
 from app.models.person_model import Person
@@ -793,7 +794,6 @@ def purge_expired_pending_users(days_limit: int = 7) -> int:
     import os
     import logging
     from datetime import datetime, timezone, timedelta
-    from flask import current_app
     from app.models.institution_model import Institution
     from app.models.institution_level_model import InstitutionLevel
     from app.models.staff_evidence_model import StaffEvidence
