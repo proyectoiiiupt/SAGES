@@ -14,6 +14,7 @@ Accesible para usuarios con roles super_admin, state_admin y applicant.
 {% block content %}
 <div class="institutions-container">
     {{ page_banner(title='Detalle de Institución') }}
+    {% include "institutions/_flash_messages.html" %}
 
     <div class="page-actions" style="margin-bottom: 1.5rem;">
         {% if is_applicant %}

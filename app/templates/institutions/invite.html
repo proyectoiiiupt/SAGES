@@ -11,6 +11,7 @@
 <div class="institutions-container">
     {# Formulario mínimo: cédula, correo y cargo del colaborador. #}
     {{ page_banner(title='Invitar colaborador') }}
+    {% include "institutions/_flash_messages.html" %}
     <div class="invitation-card">
         <h2>{{ institution.institution_name }}</h2>
         <p class="invitation-context">La invitación será válida durante 48 horas.</p>

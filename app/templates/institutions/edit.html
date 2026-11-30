@@ -99,72 +99,7 @@
             </div>
             {% endif %}
 
-            {# Captura y Renderizado de Mensajes Flash del Servidor #}
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    {% for category, message in messages %}
-                        {% set is_danger = category in ('danger', 'error') %}
-                        {% set is_warning = category == 'warning' %}
-                        {% set is_success = category == 'success' %}
-                        <div class="{{ 'danger-alert' if is_danger else ('warning-alert' if is_warning else 'info-alert') }}" role="alert">
-                            <div class="{{ 'danger-icon' if is_danger else ('warning-icon' if is_warning else 'info-icon') }}">
-                                {% if is_danger %}
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="12" r="10"></circle>
-                                        <line x1="12" y1="8" x2="12" y2="12"></line>
-                                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                                    </svg>
-                                {% elif is_warning %}
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                                        <line x1="12" y1="9" x2="12" y2="13"></line>
-                                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                                    </svg>
-                                {% else %}
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="12" r="10"></circle>
-                                        <polyline points="9 11 12 14 22 4"></polyline>
-                                    </svg>
-                                {% endif %}
-                            </div>
-                            <div class="{{ 'danger-content' if is_danger else ('warning-content' if is_warning else 'info-content') }}">
-                                <h4>{{ '¡Atención!' if is_danger else ('Advertencia' if is_warning else 'Notificación') }}</h4>
-                                <p>{{ message }}</p>
-                            </div>
-                        </div>
-                    {% endfor %}
-
-                    <script>
-                        document.addEventListener('DOMContentLoaded', function() {
-                            if (typeof Swal !== 'undefined') {
-                                {% for category, message in messages %}
-                                    let iconType = '{{ category }}';
-                                    let titleText = 'Notificación';
-
-                                    if (iconType === 'success') {
-                                        titleText = '¡Éxito!';
-                                    } else if (iconType === 'error' || iconType === 'danger') {
-                                        iconType = 'error';
-                                        titleText = '¡Atención!';
-                                    } else if (iconType === 'warning') {
-                                        titleText = 'Advertencia';
-                                    } else {
-                                        iconType = 'info';
-                                    }
-
-                                    Swal.fire({
-                                        title: titleText,
-                                        text: {{ message | tojson }},
-                                        icon: iconType,
-                                        confirmButtonColor: '#019577',
-                                        confirmButtonText: 'Aceptar'
-                                    });
-                                {% endfor %}
-                            }
-                        });
-                    </script>
-                {% endif %}
-            {% endwith %}
+            {% include "institutions/_flash_messages.html" %}
 
             <form method="POST" action="{{ url_for('institutions.edit_institution', institution_id=institution.id) }}" class="edit-form">
                 {{ form.hidden_tag() }}

@@ -41,109 +41,12 @@
     font-weight: 400;
 }
 
-/* Alertas compactas */
-.warning-alert,
-.info-alert,
-.danger-alert,
-.error-alert {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 18px;
+/* Alertas compactas dentro de .edit-card (estilos base definidos en institutions.css) */
+.edit-card .warning-alert,
+.edit-card .info-alert,
+.edit-card .danger-alert,
+.edit-card .error-alert {
     margin: 16px 20px 0;
-    border-radius: 8px;
-    font-size: 0.88rem;
-}
-
-.danger-alert,
-.error-alert {
-    background: #fef2f2;
-    border: 1px solid #fecaca;
-    border-left: 4px solid #ef4444;
-}
-
-.warning-alert {
-    background: #fffbeb;
-    border: 1px solid #fde68a;
-    border-left: 4px solid #f59e0b;
-}
-
-.info-alert {
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
-    border-left: 4px solid #007865;
-}
-
-.danger-icon,
-.error-icon,
-.warning-icon,
-.info-icon {
-    flex-shrink: 0;
-    width: 22px;
-    height: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.danger-icon,
-.error-icon {
-    color: #ef4444;
-}
-
-.warning-icon {
-    color: #d97706;
-}
-
-.info-icon {
-    color: #007865;
-}
-
-.danger-icon svg,
-.error-icon svg,
-.warning-icon svg,
-.info-icon svg {
-    width: 20px;
-    height: 20px;
-}
-
-.danger-content,
-.error-content,
-.warning-content,
-.info-content {
-    flex: 1;
-}
-
-.danger-content h4,
-.error-content h4 {
-    margin: 0 0 2px 0;
-    font-size: 0.88rem;
-    font-weight: 700;
-    color: #991b1b;
-}
-
-.warning-content h4 {
-    color: #92400e;
-}
-
-.info-content h4 {
-    color: #065f46;
-}
-
-.danger-content p,
-.error-content p {
-    margin: 0;
-    font-size: 0.84rem;
-    line-height: 1.4;
-    color: #b91c1c;
-}
-
-.warning-content p {
-    color: #b45309;
-}
-
-.info-content p {
-    color: #047857;
 }
 
 /* Formulario principal optimizado */

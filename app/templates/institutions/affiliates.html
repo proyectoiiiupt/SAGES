@@ -16,6 +16,7 @@
 <div class="institutions-container">
     {# Encabezado de página con título y fecha actual #}
     {{ page_banner(title='Usuarios Afiliados a Institución') }}
+    {% include "institutions/_flash_messages.html" %}
 
     {# Información de la institución y botón de volver #}
     <div class="page-actions">
