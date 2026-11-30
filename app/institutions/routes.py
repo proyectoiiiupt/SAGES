@@ -474,7 +474,7 @@ def edit_institution(institution_id):
                     'state_id': int(form.state_id.data) if form.state_id.data else None
                 }
 
-            institution, success, message = update_institution_contact_infrastructure(
+            updated_institution, success, message = update_institution_contact_infrastructure(
                 institution_id,
                 institution_data,
                 is_admin=(user_role != 'applicant'),
