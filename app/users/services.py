@@ -592,12 +592,12 @@ def get_administrative_positions():
     Retorna cargos corporativos de CORPOELEC aplicables a personal administrativo.
     """
     positions = Position.query.filter(Position.position_code.in_([
-        'POS-006', 'POS-008', 'POS-009', 'POS-010'
-    ])).all()
+        'POS-006', 'POS-007', 'POS-008', 'POS-009', 'POS-010'
+    ])).order_by(Position.name).all()
     
     if not positions:
         # Fallback si no hay por código
-        positions = Position.query.all()
+        positions = Position.query.order_by(Position.name).all()
 
     return [{'id': p.id, 'name': p.name} for p in positions]
 

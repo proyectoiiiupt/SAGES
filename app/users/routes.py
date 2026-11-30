@@ -222,11 +222,7 @@ def edit_user(user_id):
     # Poblamos las opciones del dropdown filtrando por tipo (escolar vs corporativo)
     if comp_staff:
         # Cargos corporativos de CORPOELEC (POS-006 a POS-010)
-        corpoelec_position_codes = ['POS-006', 'POS-007', 'POS-008', 'POS-009', 'POS-010']
-        positions = Position.query.filter(Position.position_code.in_(corpoelec_position_codes)).order_by(Position.name).all()
-        if not positions:
-            positions = Position.query.order_by(Position.name).all()
-        form.position.choices = [(p.id, p.name) for p in positions]
+        form.position.choices = [(p['id'], p['name']) for p in get_administrative_positions()]
     else:
         # Cargos institucionales / escolares (POS-001 a POS-005)
         school_position_codes = ['POS-001', 'POS-002', 'POS-003', 'POS-004', 'POS-005']
