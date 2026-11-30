@@ -121,7 +121,7 @@ def institution_active_required(f):
                 return f(*args, **kwargs)
 
             active_status = Status.query.filter_by(status_code='STAT-001').first()
-            is_not_active = (active_status and institution.status_id != active_status.id)
+            is_not_active = (not active_status) or (institution.status_id != active_status.id)
 
             if is_not_active:
                 is_ajax = (
@@ -143,9 +143,22 @@ def institution_active_required(f):
                 )
                 return redirect(url_for('home_applicant'))
 
-        except Exception as exc:
-            # En caso de error inesperado, registrar y dejar pasar (fail-open controlado)
+        except Exception:
+            # Fail-closed: ante un error inesperado verificando la institución, denegar la acción
             current_app.logger.error("[institution_active_required] Error verificando estado de institución", exc_info=True)
+            is_ajax = (
+                request.is_json
+                or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+                or (
+                    request.accept_mimetypes.accept_json
+                    and not request.accept_mimetypes.accept_html
+                )
+            )
+            if is_ajax:
+                return jsonify({
+                    "error": "No fue posible verificar el estado de su institución. Intente nuevamente más tarde."
+                }), 500
+            abort(500)
 
         return f(*args, **kwargs)
     return decorated_function

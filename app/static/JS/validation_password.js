@@ -341,7 +341,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const validatePasswordCriteria = (value) => {
             const rules = {
-                length: value.length >= 8,
+                length: value.length >= 8 && value.length <= 128,
                 uppercase: /[A-Z]/.test(value) && /[a-z]/.test(value),
                 number: /[0-9]/.test(value),
                 special: /[$@.!%*?&#\-_+]/.test(value)

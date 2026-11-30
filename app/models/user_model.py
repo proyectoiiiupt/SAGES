@@ -34,7 +34,7 @@ class User(db.Model, UserMixin, AuditableMixin):
     def is_active(self) -> bool:
         if self.status:
             return self.status.status_code == 'STAT-001'
-        return self.status_id == 1
+        return False
 
     @property
     def permissions(self) -> set:

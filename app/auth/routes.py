@@ -793,8 +793,6 @@ def new_password():
         flash('Sesión de recuperación inválida.', 'danger')
         return redirect(url_for('auth.password'))
 
-    import re
-
     person = Person.query.filter_by(email=email).first()
     if not person or not is_user_active(person.user):
         session.pop('pw_reset_verified', None)
