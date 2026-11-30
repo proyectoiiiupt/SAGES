@@ -305,7 +305,25 @@ def edit_user(user_id):
                     changed_fields["Sede"] = new_place.name
                     comp_staff.place_id = new_place.id
                     
+            person._skip_auto_audit = True
+            if staff_record:
+                staff_record._skip_auto_audit = True
+            if comp_staff:
+                comp_staff._skip_auto_audit = True
+
             db.session.commit()
+
+            if changed_fields:
+                campos_str = ", ".join(changed_fields.keys())
+                target_full_name = f"{person.first_name} {person.last_name}".strip()
+                BinnacleService.create_log_entry(
+                    module=AuditModule.USERS.value,
+                    action_type=AuditAction.ACTUALIZAR_USUARIO_ADMIN.value,
+                    description=f"Actualización de datos del usuario {target_full_name} ({user.user_code}): {campos_str}.",
+                    target_table='sages.users',
+                    record_id=user.id,
+                    status=AuditStatus.MODIFICADO.value
+                )
             
             try:
                 from app.notifications.services import NotificationService
