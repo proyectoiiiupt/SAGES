@@ -123,26 +123,55 @@ def get_user_state_info(user):
         return None
 
 
+def _is_super_admin(user):
+    """Retorna True si el usuario posee el rol super_admin."""
+    if not user or not getattr(user, 'roles_assoc', None):
+        return False
+    return any(
+        ra.role and ra.role.name == 'super_admin'
+        for ra in user.roles_assoc
+    )
+
+
+def _empty_institutions_page(per_page):
+    """Retorna una estructura de paginación vacía para respuestas fail-closed o de error."""
+    return {
+        'institutions': [],
+        'total': 0,
+        'pages': 0,
+        'current_page': 1,
+        'per_page': per_page,
+        'has_prev': False,
+        'has_next': False,
+        'prev_num': None,
+        'next_num': None,
+        'total_all': 0
+    }
+
+
 def get_all_institutions(filters=None, user=None, page=1, per_page=10):
     """
     Obtiene todas las instituciones con sus relaciones cargadas.
     Aplica filtros opcionales y paginación.
     """
     try:
-        is_super_admin = False
-        if user and user.roles_assoc:
-            for role_assoc in user.roles_assoc:
-                if role_assoc.role.name == 'super_admin':
-                    is_super_admin = True
-                    break
-        
+        is_super_admin = _is_super_admin(user)
+
         user_state_info = None
         if not is_super_admin:
             try:
                 user_state_info = get_user_state_info(user)
-            except Exception as e:
+            except Exception:
                 current_app.logger.error("Error obteniendo información del estado en get_all_institutions", exc_info=True)
                 user_state_info = None
+
+            # Fail-closed: un usuario no super_admin (ej. state_admin) sin estado asignado no debe ver instituciones
+            if not user_state_info or not user_state_info.get('state_code'):
+                current_app.logger.warning(
+                    "Acceso fail-closed en get_all_institutions: usuario sin estado asignado (user_id=%s)",
+                    getattr(user, 'id', None)
+                )
+                return _empty_institutions_page(per_page)
         
         query = Institution.query.options(
             joinedload(Institution.institution_type),
@@ -239,18 +268,7 @@ def get_all_institutions(filters=None, user=None, page=1, per_page=10):
         }
     except Exception as e:
         current_app.logger.error("Error en get_all_institutions", exc_info=True)
-        return {
-            'institutions': [],
-            'total': 0,
-            'pages': 0,
-            'current_page': 1,
-            'per_page': per_page,
-            'has_prev': False,
-            'has_next': False,
-            'prev_num': None,
-            'next_num': None,
-            'total_all': 0
-        }
+        return _empty_institutions_page(per_page)
 
 
 def get_institution_by_id(institution_id):
@@ -279,31 +297,35 @@ def get_filter_options(user=None):
         institution_dependencies = InstitutionDependency.query.order_by(InstitutionDependency.name).all()
         statuses = Status.query.filter(Status.status_code.in_(['STAT-001', 'STAT-002'])).all()
 
-        is_super_admin = False
-        if user and user.roles_assoc:
-            for role_assoc in user.roles_assoc:
-                if role_assoc.role.name == 'super_admin':
-                    is_super_admin = True
-                    break
-        
-        user_state_info = None
-        if not is_super_admin:
-            try:
-                user_state_info = get_user_state_info(user)
-            except Exception as e:
-                current_app.logger.error("Error obteniendo información del estado en get_filter_options", exc_info=True)
-                user_state_info = None
+        is_super_admin = _is_super_admin(user)
 
-        if user_state_info:
-            states = [State.query.filter_by(state_code=user_state_info['state_code']).first()]
-            parishes = Parish.query.join(Municipality).join(State).filter(
-                State.state_code == user_state_info['state_code']
-            ).order_by(Parish.name, Parish.id).all()
-        else:
+        if is_super_admin:
             states = State.query.order_by(State.name).all()
             # Para super_admin list.html muestra el filtro de Estado y nunca el de Parroquias.
             # Se evita consultar las 1.138 parroquias del país de manera innecesaria.
             parishes = []
+        else:
+            user_state_info = None
+            try:
+                user_state_info = get_user_state_info(user)
+            except Exception:
+                current_app.logger.error("Error obteniendo información del estado en get_filter_options", exc_info=True)
+                user_state_info = None
+
+            if user_state_info and user_state_info.get('state_code'):
+                state_obj = State.query.filter_by(state_code=user_state_info['state_code']).first()
+                states = [state_obj] if state_obj else []
+                parishes = Parish.query.join(Municipality).join(State).filter(
+                    State.state_code == user_state_info['state_code']
+                ).order_by(Parish.name, Parish.id).all()
+            else:
+                # Fail-closed: un usuario no super_admin sin estado asignado no recibe estados ni parroquias
+                current_app.logger.warning(
+                    "Acceso fail-closed en get_filter_options: usuario sin estado asignado (user_id=%s)",
+                    getattr(user, 'id', None)
+                )
+                states = []
+                parishes = []
 
         return {
             'institution_types': institution_types,
@@ -861,6 +883,18 @@ def update_institution_contact_infrastructure(institution_id, institution_data, 
             active_status = Status.query.filter_by(status_code='STAT-001').first()
             if not active_status or institution.status_id != active_status.id:
                 return None, False, 'La institución se encuentra inactiva. No es posible editar sus datos mientras esté en modo solo lectura.'
+
+        # Validación territorial fail-closed para state_admin: la institución debe pertenecer a su estado asignado
+        if user_role == 'state_admin':
+            user_state_info = get_user_state_info(effective_user)
+            admin_state_id = user_state_info.get('state_id') if user_state_info else None
+            inst_state_id = (
+                institution.parish.municipality.state_id
+                if (institution.parish and institution.parish.municipality)
+                else None
+            )
+            if not admin_state_id or inst_state_id != admin_state_id:
+                return None, False, 'No tiene permisos para editar una institución fuera de su estado asignado.'
 
         # Aplicar lista blanca estricta por rol
         allowed_fields = ROLE_EDIT_WHITELISTS.get(user_role, {'phone', 'address'})
