@@ -398,6 +398,8 @@ def cancel_reset():
 
 
 @auth_bp.route('/activate/<token>', methods=['GET', 'POST'])
+@limiter.limit("10 per 15 minutes", methods=["POST"])
+@limiter.limit("20 per 15 minutes", methods=["GET"])
 def activate_account(token):
     # 1. Validar la firma y expiración del token
     token_status, payload = inspect_activation_token(token)

@@ -44,6 +44,16 @@
             Haga clic en el siguiente botón para generar y recibir un nuevo enlace de activación en su correo registrado:
         </p>
 
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="ac-flash-msg {% if category == 'success' %}success{% endif %}">
+                        {{ message | e }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
         <form action="{{ url_for('auth.resend_activation_from_token', token=token) }}" method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn-resend">

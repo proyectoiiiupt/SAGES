@@ -75,6 +75,7 @@ def build_rate_limit_response():
     ):
         return jsonify({"error": "Demasiados intentos. Intente más tarde."}), 429
 
+    session.pop('_flashes', None)
     flash("Demasiados intentos. Por favor espere antes de continuar.", 'danger')
     endpoint = request.endpoint
 
@@ -92,6 +93,12 @@ def build_rate_limit_response():
 
     if endpoint in ('new_password', 'auth.new_password'):
         return render_template('auth/new_password.html'), 429
+
+    if endpoint == 'auth.activate_account':
+        token = (request.view_args or {}).get('token')
+        if request.method == 'POST' and token:
+            return redirect(url_for('auth.activate_account', token=token))
+        return render_template('auth/login.html'), 429
 
     if endpoint == 'auth.resend_activation_from_token':
         token = (request.view_args or {}).get('token')
