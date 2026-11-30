@@ -288,7 +288,7 @@ class InstitutionInvitationForm(FlaskForm):
         'Correo Electrónico',
         validators=[
             DataRequired(message='El correo electrónico es obligatorio'),
-            Length(max=254, message='El correo no puede exceder 254 caracteres'),
+            Length(max=100, message='El correo no puede exceder 100 caracteres'),
         ]
     )
 
