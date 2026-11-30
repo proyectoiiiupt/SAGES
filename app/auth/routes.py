@@ -7,6 +7,7 @@ from app.auth.services import (
     has_status_code,
     is_valid_cedula,
     build_rate_limit_response,
+    get_reset_remaining_seconds,
 )
 from app.extensions import login_manager, limiter
 from flask_limiter.errors import RateLimitExceeded
@@ -20,7 +21,7 @@ from app.utils.email_utils import (
     send_administrative_activation_email
 )
 from app.models.person_model import Person
-from app.auth.token_store import set_token, get_remaining_seconds, invalidate_token
+from app.auth.token_store import set_token, invalidate_token
 from app.auth.forms import ActivationPasswordForm
 from app.utils.activation_utils import (
     inspect_activation_token,
@@ -294,17 +295,27 @@ def password():
             return render_template('auth/password.html', step=2)
 
         if email:
+            import re
+            email = email.strip()
             # Recuperamos la cédula desde la sesión, no del formulario
             id_card = session.pop('pw_reset_id_card', None)
             if not id_card:
                 flash('La sesión ha expirado o los datos son inválidos. Por favor, intente de nuevo.', 'danger')
                 return redirect(url_for('auth.password'))
 
+            EMAIL_RE = re.compile(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$')
+            if not EMAIL_RE.match(email):
+                session['pw_reset_id_card'] = id_card
+                flash('El formato del correo electrónico es inválido.', 'danger')
+                return render_template('auth/password.html', step=2)
+
             start = time.monotonic()
             person = Person.query.filter_by(identification_number=id_card).first()
 
             # Solo permitir recuperación OTP a cuentas activas (STAT-001), preservando
-            # la respuesta neutra y el padding anti-timing para evitar enumeración.
+            # la respuesta neutra, el padding anti-timing y una sesión decoy para evitar
+            # cualquier oráculo de enumeración entre cuentas válidas e inválidas.
+            now = time.time()
             if (
                 person
                 and is_user_active(person.user)
@@ -315,7 +326,10 @@ def password():
                 set_token(person.email, code, minutes=5)
                 send_recovery_email(person.email, code)
                 session['pw_reset_pending_email'] = person.email
-                session['pw_reset_initiated_at'] = time.time()
+                session['pw_reset_initiated_at'] = now
+                session.pop('pw_reset_decoy', None)
+                session.pop('pw_reset_decoy_expires_at', None)
+                session.pop('pw_reset_decoy_attempts', None)
 
                 BinnacleService.log_security_event(
                     action_type=AuditAction.RECUPERACION_SOLICITADA.value,
@@ -323,6 +337,13 @@ def password():
                     user_identifier=id_card,
                     status=AuditStatus.COMPLETADO.value
                 )
+            else:
+                # Sesión decoy aislada en cookie de sesión: no envía correo ni toca token_store
+                session['pw_reset_pending_email'] = email.lower()
+                session['pw_reset_initiated_at'] = now
+                session['pw_reset_decoy'] = True
+                session['pw_reset_decoy_expires_at'] = now + 300
+                session['pw_reset_decoy_attempts'] = 0
 
             elapsed = time.monotonic() - start
             time.sleep(max(0, 0.5 - elapsed))
@@ -346,18 +367,25 @@ def resend_code():
         flash('Sesión expirada para reenviar código.', 'danger')
         return redirect(url_for('auth.password'))
 
-    remaining = get_remaining_seconds(email)
+    remaining = get_reset_remaining_seconds(email)
     if remaining > 60:
         flash(f'Ya tienes un código activo que expira en {remaining} segundos. Espera antes de reenviar.', 'warning')
+        return redirect(url_for('auth.verify_code'))
+
+    if session.get('pw_reset_decoy'):
+        session['pw_reset_decoy_expires_at'] = time.time() + 300
+        session['pw_reset_decoy_attempts'] = 0
+        flash('Si los datos coinciden con nuestros registros, recibirás un correo en breve. En caso de no ver el correo, por favor revisa tu carpeta de Spam o correo no deseado.', 'info')
         return redirect(url_for('auth.verify_code'))
 
     person = Person.query.filter_by(email=email).first()
     if not person or not is_user_active(person.user):
         invalidate_token(email)
-        session.pop('pw_reset_pending_email', None)
-        session.pop('pw_reset_initiated_at', None)
+        session['pw_reset_decoy'] = True
+        session['pw_reset_decoy_expires_at'] = time.time() + 300
+        session['pw_reset_decoy_attempts'] = 0
         flash('Si los datos coinciden con nuestros registros, recibirás un correo en breve. En caso de no ver el correo, por favor revisa tu carpeta de Spam o correo no deseado.', 'info')
-        return redirect(url_for('auth.password'))
+        return redirect(url_for('auth.verify_code'))
     
     code = str(secrets.randbelow(900000) + 100000)
     set_token(email, code, minutes=5)
@@ -377,20 +405,24 @@ def cancel_reset():
     if not email:
         return redirect(url_for('auth.login'))
         
-    invalidate_token(email)
+    if not session.get('pw_reset_decoy'):
+        invalidate_token(email)
 
-    BinnacleService.log_security_event(
-        action_type=AuditAction.CANCELACION_RECUPERACION.value,
-        description='Proceso de recuperación de contraseña cancelado',
-        user_identifier=email,
-        status=AuditStatus.COMPLETADO.value
-    )
+        BinnacleService.log_security_event(
+            action_type=AuditAction.CANCELACION_RECUPERACION.value,
+            description='Proceso de recuperación de contraseña cancelado',
+            user_identifier=email,
+            status=AuditStatus.COMPLETADO.value
+        )
     
     # Limpiamos todas las variables de sesión asociadas a la recuperación
     session.pop('pw_reset_id_card', None)
     session.pop('pw_reset_pending_email', None)
     session.pop('pw_reset_initiated_at', None)
     session.pop('pw_reset_verified', None)
+    session.pop('pw_reset_decoy', None)
+    session.pop('pw_reset_decoy_expires_at', None)
+    session.pop('pw_reset_decoy_attempts', None)
     
     flash('El proceso de recuperación de contraseña ha sido cancelado por su seguridad.', 'info')
     return redirect(url_for('auth.login'))
@@ -645,7 +677,19 @@ def verify_code():
 
     if request.method == 'POST':
         entered_code = request.form.get('code')
-        status = validate_token_attempt(email, entered_code)
+        if session.get('pw_reset_decoy'):
+            if time.time() > session.get('pw_reset_decoy_expires_at', 0):
+                status = 'EXPIRED'
+            else:
+                attempts = int(session.get('pw_reset_decoy_attempts', 0)) + 1
+                session['pw_reset_decoy_attempts'] = attempts
+                if attempts >= 3:
+                    session['pw_reset_decoy_expires_at'] = 0
+                    status = 'BLOCKED'
+                else:
+                    status = 'INVALID'
+        else:
+            status = validate_token_attempt(email, entered_code)
 
         if status == 'VALID':
             BinnacleService.log_security_event(
@@ -694,7 +738,7 @@ def verify_code():
             )
             flash('El código es incorrecto. Verifique e intente nuevamente.', 'danger')
 
-    remaining = get_remaining_seconds(email) if email else 0
+    remaining = get_reset_remaining_seconds(email) if email else 0
 
     if request.method == 'GET' and remaining == 0:
         flash('Tu código ha expirado o no existe. Solicita un reenvío.', 'warning')

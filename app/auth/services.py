@@ -64,11 +64,22 @@ def mask_email(email: str) -> str:
     return f"{masked_username}@{domain}"
 
 
+def get_reset_remaining_seconds(email: str) -> int:
+    """Devuelve los segundos restantes del OTP (real o simulado en sesión decoy)."""
+    import time
+    from flask import session
+    from app.auth.token_store import get_remaining_seconds
+
+    if session.get('pw_reset_decoy'):
+        expires_at = session.get('pw_reset_decoy_expires_at', 0)
+        return max(0, int(expires_at - time.time()))
+    return get_remaining_seconds(email) if email else 0
+
+
 def build_rate_limit_response():
     """Construye la respuesta HTTP 429 preservando el flujo actual del usuario."""
     from flask import flash, jsonify, redirect, render_template, request, session, url_for
     from markupsafe import escape
-    from app.auth.token_store import get_remaining_seconds
 
     if request.is_json or (
         request.accept_mimetypes.accept_json and not request.accept_mimetypes.accept_html
@@ -87,7 +98,7 @@ def build_rate_limit_response():
         raw_email = (session.get('pw_reset_pending_email') or '').strip()
         if not raw_email:
             return render_template('auth/password.html', step=1), 429
-        remaining = get_remaining_seconds(raw_email)
+        remaining = get_reset_remaining_seconds(raw_email)
         safe_masked_email = str(escape(mask_email(raw_email)))
         return render_template('auth/verify_code.html', email=safe_masked_email, remaining=remaining), 429
 
