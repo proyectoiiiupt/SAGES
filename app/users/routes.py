@@ -1167,6 +1167,7 @@ def validate_email():
 
 @users_bp.route('/api/places-by-state/<int:state_id>', methods=['GET'])
 @login_required
+@role_required('super_admin', 'state_admin')
 def api_places_by_state(state_id):
     places = get_corpoelec_places_by_state(state_id)
     return jsonify(places)
