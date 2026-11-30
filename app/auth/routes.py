@@ -282,12 +282,11 @@ def password():
         return redirect(url_for(f'home_{role_name}'))
 
     if request.method == 'POST':
-        id_card = request.form.get('id_card')
+        id_card = (request.form.get('id_card') or '').strip()
         email = request.form.get('email')
 
         if id_card and not email:
-            import re
-            if not re.fullmatch(r'\d{7,8}', id_card):
+            if not is_valid_cedula(id_card):
                 flash('El formato de la cédula es inválido.', 'danger')
                 return render_template('auth/password.html', step=1)
             # Guardamos la cédula en sesión y avanzamos al paso 2
