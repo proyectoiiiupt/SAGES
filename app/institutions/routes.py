@@ -90,7 +90,7 @@ def list_institutions():
             if user_state_info:
                 filters['state_id'] = user_state_info['state_id']
 
-        page = request.args.get('page', 1, type=int)
+        page = max(1, request.args.get('page', 1, type=int))
         per_page = 10
 
         pagination_data = get_all_institutions(filters, current_user, page=page, per_page=per_page)
@@ -238,7 +238,7 @@ def view_institution_users(institution_id):
             if not admin_state_id or inst_state_id != admin_state_id:
                 abort(403)
         
-        page = request.args.get('page', 1, type=int)
+        page = max(1, request.args.get('page', 1, type=int))
         per_page = 10
         
         pagination_data = get_institution_users(institution_id, page=page, per_page=per_page)
