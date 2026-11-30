@@ -451,7 +451,11 @@ def activate_account(token):
                         if (datetime.now(timezone.utc) - person.user.created_at).total_seconds() > 7 * 86400:
                             is_within_7_days = False
             else:
-                staff_chk = InstitutionalStaff.query.filter_by(person_id=person.id).first()
+                staff_chk = (
+                    InstitutionalStaff.query.filter_by(person_id=person.id).first()
+                    if flow == 'applicant'
+                    else CompanyStaff.query.filter_by(person_id=person.id).first()
+                )
                 if has_status_code(staff_chk, 'STAT-006'):
                     is_pending = True
                     if staff_chk.created_at:
@@ -494,16 +498,20 @@ def activate_account(token):
         flash('Esta cuenta ya fue activada previamente. Por favor inicie sesión.', 'info')
         return redirect(url_for('auth.login'))
 
-    # Guard de vigencia máxima de 7 días
-    ref_date = person.user.created_at if person.user else None
-    if ref_date and (datetime.now(timezone.utc) - ref_date).total_seconds() > 7 * 86400:
-        flash('El plazo máximo de 7 días para activar la cuenta ha expirado. El registro ha sido anulado. Por favor solicite un nuevo registro.', 'warning')
-        return redirect(url_for('auth.login'))
-
     if flow == 'applicant':
         staff = InstitutionalStaff.query.get_or_404(payload['staff_id'])
     else:
         staff = CompanyStaff.query.get_or_404(payload['staff_id'])
+
+    # Guard de vigencia máxima de 7 días (con respaldo en staff.created_at si person.user aún no existe)
+    ref_date = (
+        person.user.created_at
+        if (person.user and person.user.created_at)
+        else (staff.created_at if staff else None)
+    )
+    if ref_date and (datetime.now(timezone.utc) - ref_date).total_seconds() > 7 * 86400:
+        flash('El plazo máximo de 7 días para activar la cuenta ha expirado. El registro ha sido anulado. Por favor solicite un nuevo registro.', 'warning')
+        return redirect(url_for('auth.login'))
 
     form = ActivationPasswordForm()
 
@@ -601,8 +609,17 @@ def resend_activation_from_token(token):
         flash('Esta cuenta ya fue activada previamente. Por favor inicie sesión.', 'info')
         return redirect(url_for('auth.login'))
 
-    # Guard de vigencia máxima de 7 días
-    ref_date = person.user.created_at if person.user else None
+    if flow == 'applicant':
+        staff = InstitutionalStaff.query.get(payload.get('staff_id'))
+    else:
+        staff = CompanyStaff.query.get(payload.get('staff_id'))
+
+    # Guard de vigencia máxima de 7 días (con respaldo en staff.created_at si person.user aún no existe)
+    ref_date = (
+        person.user.created_at
+        if (person.user and person.user.created_at)
+        else (staff.created_at if staff else None)
+    )
     if ref_date and (datetime.now(timezone.utc) - ref_date).total_seconds() > 7 * 86400:
         flash('El plazo máximo de 7 días para activar la cuenta ha expirado. Por razones de seguridad el registro ha sido anulado. Por favor solicite un nuevo registro.', 'warning')
         return redirect(url_for('auth.login'))
@@ -613,7 +630,6 @@ def resend_activation_from_token(token):
     full_name = f"{person.first_name} {person.last_name}".strip()
 
     if flow == 'applicant':
-        staff = InstitutionalStaff.query.get(payload.get('staff_id'))
         inst_name = staff.institution.institution_name if staff and staff.institution else ""
         send_applicant_activation_email(
             to_email=person.email,
@@ -622,7 +638,6 @@ def resend_activation_from_token(token):
             institution_name=inst_name
         )
     else:
-        staff = CompanyStaff.query.get(payload.get('staff_id'))
         place_name = staff.place.name if staff and staff.place else "CORPOELEC"
         role_display = "Personal Administrativo"
         if person.user and person.user.roles_assoc:
