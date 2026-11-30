@@ -88,6 +88,7 @@ def list_users():
         )
     except Exception as e:
         current_app.logger.error("Error en filtros de listado de usuarios", exc_info=True)
+        flash('Ocurrió un error al cargar el listado de usuarios.', 'danger')
         list_data = {
             'users': [],
             'pagination': None,
