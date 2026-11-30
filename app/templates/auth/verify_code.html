@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SAGES - Validar Código</title>
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/icon_corpoelec.png') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/auth.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/auth.css') }}?v=2">
 </head>
 
 <body>
@@ -21,7 +21,7 @@
         <p>Sistema de Gestión de Solicitudes de Formación - CORPOELEC</p>
     </header>
 
-    <main class="login-card">
+    <main class="login-card verify-card">
         <section class="info-section">
             <div class="info-content">
                 <h2 class="info-title">
@@ -29,7 +29,7 @@
                     <span>de Seguridad</span>
                 </h2>
                 <div class="info-text">
-                    <p>Hemos enviado un código de seguridad a tu correo electrónico para validar tu identidad. En caso de no ver el correo, por favor revisa tu carpeta de Spam o correo no deseado.</p>
+                    <p>Ingresa el código de 6 dígitos enviado a tu correo electrónico para validar tu identidad. Si no lo ves en tu bandeja de entrada, revisa tu carpeta de Spam.</p>
                 </div>
                 
                 <div style="margin-top: 3rem; font-size: 0.85rem; text-align: center;">
@@ -46,13 +46,13 @@
                     <img src="{{ url_for('static', filename='img/logo_corpoelec.png') }}" alt="Logo">
                 </div>
                 <h1>Validar Código</h1>
-                <p>Ingresa el código enviado a:<br><strong>{{ email }}</strong><br><small style="color: #64748b; font-size: 0.85rem;">(Si no lo ves en tu bandeja de entrada, revisa tu carpeta de Spam)</small></p>
+                <p>Código enviado a:<br><strong>{{ email }}</strong></p>
             </header>
 
             {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
             {% for category, message in messages %}
-            <div class="error-container {% if category == 'success' %}success{% endif %}" style="display: block;">
+            <div class="error-container {% if category in ['success', 'info', 'warning'] %}{{ category }}{% endif %}" style="display: block;">
                 {{ message | e }}
             </div>
             {% endfor %}

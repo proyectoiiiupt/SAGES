@@ -373,6 +373,46 @@ body::after {
     color: var(--success-color);
 }
 
+.error-container.info, #mensajeError.info {
+    background: #f0f9ff;
+    border-color: #7dd3fc;
+    color: #0369a1;
+}
+
+.error-container.warning, #mensajeError.warning {
+    background: #fffbeb;
+    border-color: #fcd34d;
+    color: #b45309;
+}
+
+/* Ajuste compacto para la vista de verificación de código */
+.login-card.verify-card .form-section {
+    padding: 2.25rem 2.5rem;
+}
+
+.login-card.verify-card .form-header {
+    margin-bottom: 1.15rem;
+}
+
+.login-card.verify-card .logo-container {
+    margin-bottom: 0.65rem;
+}
+
+.login-card.verify-card .logo-container img {
+    max-width: 210px;
+}
+
+.login-card.verify-card .error-container {
+    padding: 0.6rem 0.85rem;
+    font-size: 0.83rem;
+    line-height: 1.4;
+    margin-bottom: 1rem;
+}
+
+.login-card.verify-card .support-links {
+    margin-top: 1rem !important;
+}
+
 /* =========================================
    MENSAJES DE ERROR POR CAMPO (field-level)
    ========================================= */
@@ -525,22 +565,33 @@ body::after {
    AJUSTES PARA PANTALLAS CON POCA ALTURA
    ========================================= */
 @media (max-height: 700px) and (min-width: 951px) {
+    body {
+        height: auto;
+        min-height: 100vh;
+        padding: 1.25rem 2rem;
+        overflow-y: auto;
+    }
+
     .login-card {
         min-height: auto;
-        height: 90vh;
+        height: auto;
     }
     
     .info-section, .form-section {
-        padding: 2rem;
+        padding: 1.75rem 2.25rem;
+    }
+
+    .form-header {
+        margin-bottom: 1rem;
     }
     
     .info-title {
-        font-size: 2.5rem;
+        font-size: 2.4rem;
         margin-bottom: 1rem;
     }
     
     .logo-container img {
-        max-width: 220px;
+        max-width: 200px;
     }
 }
 

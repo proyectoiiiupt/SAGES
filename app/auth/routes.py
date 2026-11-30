@@ -347,7 +347,7 @@ def password():
             elapsed = time.monotonic() - start
             time.sleep(max(0, 0.5 - elapsed))
             
-            flash('Si los datos coinciden con nuestros registros, recibirás un correo en breve. En caso de no ver el correo, por favor revisa tu carpeta de Spam o correo no deseado. Si no lo recibes en 5 minutos, verifica que la cédula y el correo ingresados sean los correctos y vuelve a intentarlo.', 'info')
+            flash('Si los datos coinciden con nuestros registros, recibirás un correo en breve. Si no llega en 5 minutos, verifica tus datos e inténtalo nuevamente.', 'info')
             return redirect(url_for('auth.verify_code'))
 
         flash('Ingrese su cédula.', 'danger')
@@ -374,7 +374,7 @@ def resend_code():
     if session.get('pw_reset_decoy'):
         session['pw_reset_decoy_expires_at'] = time.time() + 300
         session['pw_reset_decoy_attempts'] = 0
-        flash('Si los datos coinciden con nuestros registros, recibirás un correo en breve. En caso de no ver el correo, por favor revisa tu carpeta de Spam o correo no deseado.', 'info')
+        flash('Si los datos coinciden con nuestros registros, recibirás un nuevo correo en breve.', 'info')
         return redirect(url_for('auth.verify_code'))
 
     person = Person.query.filter_by(email=email).first()
@@ -383,7 +383,7 @@ def resend_code():
         session['pw_reset_decoy'] = True
         session['pw_reset_decoy_expires_at'] = time.time() + 300
         session['pw_reset_decoy_attempts'] = 0
-        flash('Si los datos coinciden con nuestros registros, recibirás un correo en breve. En caso de no ver el correo, por favor revisa tu carpeta de Spam o correo no deseado.', 'info')
+        flash('Si los datos coinciden con nuestros registros, recibirás un nuevo correo en breve.', 'info')
         return redirect(url_for('auth.verify_code'))
     
     code = str(secrets.randbelow(900000) + 100000)
@@ -393,7 +393,7 @@ def resend_code():
     send_recovery_email(email, code)
 
     # Mensaje unificado para evitar enumeración de correos
-    flash('Si los datos coinciden con nuestros registros, recibirás un correo en breve. En caso de no ver el correo, por favor revisa tu carpeta de Spam o correo no deseado.', 'info')
+    flash('Si los datos coinciden con nuestros registros, recibirás un nuevo correo en breve.', 'info')
 
     return redirect(url_for('auth.verify_code'))
 
