@@ -40,13 +40,7 @@ def validate_cedula_number():
 
 class UserUpdateForm(FlaskForm):
     
-    identification_number = StringField('Cédula', 
-        filters=[lambda x: x.replace('.', '').strip() if x else x],
-        validators=[
-        DataRequired(message="La cédula es obligatoria."), 
-        Length(min=7, max=8, message="Longitud de cédula inválida."),
-        validate_cedula_number()
-    ])
+    identification_number = StringField('Cédula', validators=[Optional()])
     
     first_name = StringField('Primer Nombre', validators=[
         DataRequired(message="El primer nombre es obligatorio."), 
