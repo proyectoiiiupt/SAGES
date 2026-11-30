@@ -444,7 +444,7 @@ def toggle_institution_status(institution_id):
     except Exception as e:
         current_app.logger.error("Error en toggle_institution_status", exc_info=True)
         db.session.rollback()
-        return None, f'Error: {str(e)}', 0
+        return None, 'Error al cambiar el estatus de la institución', 0
 
 
 def _send_inactivation_email_to_representative(institution):
@@ -1035,7 +1035,7 @@ def update_institution_contact_infrastructure(institution_id, institution_data, 
     except Exception as e:
         current_app.logger.error("Error en update_institution_contact_infrastructure", exc_info=True)
         db.session.rollback()
-        return None, False, f'Error al actualizar: {str(e)}'
+        return None, False, 'Error al actualizar los datos de la institución'
 
 
 _INVITE_EMAIL_RE = re.compile(

@@ -581,7 +581,7 @@ def get_states_api():
         return jsonify([{'id': s.id, 'name': s.name} for s in states])
     except Exception as e:
         current_app.logger.error("Error en get_states_api", exc_info=True)
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Error al obtener los estados'}), 500
 
 
 @institutions_bp.route('/api/cities', methods=['GET'])
@@ -600,7 +600,7 @@ def get_cities_api():
             return jsonify([])
     except Exception as e:
         current_app.logger.error("Error en get_cities_api", exc_info=True)
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Error al obtener las ciudades'}), 500
 
 
 @institutions_bp.route('/api/municipalities/<int:state_id>', methods=['GET'])
@@ -612,7 +612,7 @@ def get_municipalities_api(state_id):
         return jsonify([{'id': m.id, 'name': m.name} for m in municipalities])
     except Exception as e:
         current_app.logger.error("Error en get_municipalities_api", exc_info=True)
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Error al obtener los municipios'}), 500
 
 
 @institutions_bp.route('/api/parishes/<int:municipality_id>', methods=['GET'])
@@ -624,7 +624,7 @@ def get_parishes_api(municipality_id):
         return jsonify([{'id': p.id, 'name': p.name} for p in parishes])
     except Exception as e:
         current_app.logger.error("Error en get_parishes_api", exc_info=True)
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Error al obtener las parroquias'}), 500
 
 
 @institutions_bp.route('/<int:institution_id>/users/invite', methods=['GET', 'POST'])
