@@ -1,7 +1,8 @@
 from datetime import datetime
 from flask import Blueprint, jsonify, render_template, request
-from flask_login import login_required
+from flask_login import login_required, current_user
 from sqlalchemy import and_, or_
+from app.extensions import limiter
 from app.decorators import role_required, check_permissions
 from app.models.binnacle_model import Binnacle 
 from app.models.person_model import Person
@@ -89,6 +90,7 @@ def _apply_audit_filters(query, fecha_desde, fecha_hasta, modulo, accion, usuari
 @login_required
 @role_required('super_admin')
 @check_permissions('view_admin_panel')
+@limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def index():
     registros = Binnacle.query.order_by(Binnacle.created_at.desc()).limit(20).all()
     
@@ -122,6 +124,7 @@ def index():
 @login_required
 @role_required('super_admin')
 @check_permissions('view_admin_panel')
+@limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def get_log_details(log_id):
     log = Binnacle.query.get(log_id)
     
@@ -178,6 +181,7 @@ def get_log_details(log_id):
 @login_required
 @role_required('super_admin')
 @check_permissions('view_admin_panel')
+@limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def get_logs_filtered():
     page = request.args.get('page', 1, type=int)
     fecha_desde = request.args.get('fecha_desde')

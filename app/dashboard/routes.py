@@ -11,6 +11,7 @@ from flask import jsonify
 from datetime import datetime, timedelta
 from sqlalchemy import func
 from app import db
+from app.extensions import limiter
 from app.models import Request, Training
 
 
@@ -51,6 +52,7 @@ def index():
 @login_required
 @role_required('super_admin')
 @check_permissions('view_admin_panel')
+@limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def audit_view():
     """
     Vista ampliada de la tabla de bitácora/auditoría (US-25-binnacle-table).
