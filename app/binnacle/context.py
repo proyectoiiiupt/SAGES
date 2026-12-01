@@ -1,5 +1,36 @@
-from flask import request, has_request_context
+import ipaddress
+from flask import request, has_request_context, current_app
 from flask_login import current_user
+
+
+def _extract_client_ip() -> str:
+    """
+    Obtiene la IP del cliente de forma segura.
+    Solo confía en X-Forwarded-For cuando la conexión directa proviene de un proxy
+    explícitamente configurado en TRUSTED_PROXIES.
+    """
+    remote_ip = request.remote_addr or '127.0.0.1'
+    trusted_proxies = set(current_app.config.get('TRUSTED_PROXIES') or ())
+
+    if remote_ip in trusted_proxies:
+        forwarded_headers = request.headers.getlist("X-Forwarded-For")
+        if forwarded_headers:
+            candidates = [
+                ip.strip()
+                for header in forwarded_headers
+                for ip in header.split(',')
+                if ip.strip()
+            ]
+            for candidate in reversed(candidates):
+                try:
+                    ipaddress.ip_address(candidate)
+                except ValueError:
+                    continue
+                if candidate not in trusted_proxies:
+                    return candidate
+
+    return remote_ip
+
 
 def get_audit_context() -> dict:
     """
@@ -16,12 +47,7 @@ def get_audit_context() -> dict:
     }
 
     if has_request_context():
-        # Intentar obtener la IP real detrás de proxies si está disponible
-        # fallback al remote_addr estándar
-        if request.headers.getlist("X-Forwarded-For"):
-            context['ip_address'] = request.headers.getlist("X-Forwarded-For")[0].split(',')[0].strip()
-        elif request.remote_addr:
-            context['ip_address'] = request.remote_addr
+        context['ip_address'] = _extract_client_ip()
 
         if request.user_agent:
             context['user_agent'] = request.user_agent.string
