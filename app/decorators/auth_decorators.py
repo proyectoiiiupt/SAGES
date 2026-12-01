@@ -101,47 +101,41 @@ def institution_active_required(f):
                 ra.role.name == 'applicant' for ra in getattr(current_user, 'roles_assoc', [])
             ) if getattr(current_user, 'roles_assoc', None) else False
 
-            if not is_applicant:
-                return f(*args, **kwargs)
+            if is_applicant:
+                person = getattr(current_user, 'person', None)
+                staff_list = getattr(person, 'institutional_staff', []) if person else []
 
-            person = getattr(current_user, 'person', None)
-            staff_list = getattr(person, 'institutional_staff', []) if person else []
-            if not staff_list:
-                # Sin institución afiliada: dejar pasar (otro control gestiona esto)
-                return f(*args, **kwargs)
+                institution = None
+                if staff_list:
+                    institution = getattr(staff_list[0], 'institution', None)
+                    # Cargar la institución si solo tenemos institution_id
+                    if institution is None and hasattr(staff_list[0], 'institution_id'):
+                        from app.models.institution_model import Institution
+                        institution = Institution.query.get(staff_list[0].institution_id)
 
-            institution = getattr(staff_list[0], 'institution', None)
+                if institution is not None:
+                    active_status = Status.query.filter_by(status_code='STAT-001').first()
+                    is_not_active = (not active_status) or (institution.status_id != active_status.id)
 
-            # Cargar la institución si solo tenemos institution_id
-            if institution is None and hasattr(staff_list[0], 'institution_id'):
-                from app.models.institution_model import Institution
-                institution = Institution.query.get(staff_list[0].institution_id)
+                    if is_not_active:
+                        is_ajax = (
+                            request.is_json
+                            or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+                            or (
+                                request.accept_mimetypes.accept_json
+                                and not request.accept_mimetypes.accept_html
+                            )
+                        )
+                        if is_ajax:
+                            return jsonify({
+                                "error": "Tu institución se encuentra inactiva. No es posible realizar esta acción mientras el plantel esté en modo solo lectura."
+                            }), 403
 
-            if institution is None:
-                return f(*args, **kwargs)
-
-            active_status = Status.query.filter_by(status_code='STAT-001').first()
-            is_not_active = (not active_status) or (institution.status_id != active_status.id)
-
-            if is_not_active:
-                is_ajax = (
-                    request.is_json
-                    or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-                    or (
-                        request.accept_mimetypes.accept_json
-                        and not request.accept_mimetypes.accept_html
-                    )
-                )
-                if is_ajax:
-                    return jsonify({
-                        "error": "Tu institución se encuentra inactiva. No es posible realizar esta acción mientras el plantel esté en modo solo lectura."
-                    }), 403
-
-                flash(
-                    "Tu institución se encuentra inactiva. No es posible realizar esta acción mientras el plantel esté en modo solo lectura.",
-                    "warning"
-                )
-                return redirect(url_for('home_applicant'))
+                        flash(
+                            "Tu institución se encuentra inactiva. No es posible realizar esta acción mientras el plantel esté en modo solo lectura.",
+                            "warning"
+                        )
+                        return redirect(url_for('home_applicant'))
 
         except Exception:
             # Fail-closed: ante un error inesperado verificando la institución, denegar la acción

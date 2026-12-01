@@ -523,9 +523,12 @@ def activate_account(token):
         if (person.user and person.user.created_at)
         else (staff.created_at if staff else None)
     )
-    if ref_date and (datetime.now(timezone.utc) - ref_date).total_seconds() > 7 * 86400:
-        flash('El plazo máximo de 7 días para activar la cuenta ha expirado. El registro ha sido anulado. Por favor solicite un nuevo registro.', 'warning')
-        return redirect(url_for('auth.login'))
+    if ref_date:
+        if ref_date.tzinfo is None:
+            ref_date = ref_date.replace(tzinfo=timezone.utc)
+        if (datetime.now(timezone.utc) - ref_date).total_seconds() > 7 * 86400:
+            flash('El plazo máximo de 7 días para activar la cuenta ha expirado. El registro ha sido anulado. Por favor solicite un nuevo registro.', 'warning')
+            return redirect(url_for('auth.login'))
 
     form = ActivationPasswordForm()
 

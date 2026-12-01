@@ -3,10 +3,16 @@ from app.models.institutional_staff_model import InstitutionalStaff
 from app.models.person_model import Person
 from app.models.institution_model import Institution
 from app.models.position_model import Position
+from app.models.status_model import Status
 
 def seed_institutional_staff():
     if InstitutionalStaff.query.count() > 0:
         print("Institutional staff already seeded.")
+        return
+
+    status_active = Status.query.filter_by(status_code="STAT-001").first()
+    if not status_active:
+        print("Error: Estatus con código 'STAT-001' no encontrado. Ejecuta seed_status primero.")
         return
 
     staff_data = [
@@ -79,6 +85,7 @@ def seed_institutional_staff():
         data["person_id"] = person.id
         data["institution_id"] = institution.id
         data["position_id"] = position.id
+        data["status_id"] = status_active.id
 
         staff = InstitutionalStaff(**data)
         db.session.add(staff)
