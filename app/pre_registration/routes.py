@@ -367,9 +367,12 @@ def complete_registration():
 
     # ── Extraer archivo y tipo de documento ───────────────────────────────
     evidence_file = request.files.get('evidence')
-    document_type = request.form.get('document_type')
+    document_type = (request.form.get('document_type') or '').strip().lower()
     if not evidence_file or not document_type:
         return jsonify({'errors': ['Por favor, seleccione el tipo de documento y adjunte su comprobante para poder continuar.']}), 400
+
+    if document_type not in services.ALLOWED_DOCUMENT_TYPES:
+        return jsonify({'errors': ['El tipo de documento seleccionado no es válido.']}), 400
 
     # ── Determinar la ruta según el flag del frontend ──────────────────────
     is_delegated = payload.get('is_delegated', False)
@@ -525,6 +528,8 @@ def complete_registration():
         ok, message, status_code = services.create_pre_registration(inst_data, person_data, evidence_file, document_type)
 
     if not ok:
+        if status_code == 400:
+            return jsonify({'errors': [message]}), 400
         return jsonify({'error': message}), status_code
 
     return jsonify({'message': message}), status_code

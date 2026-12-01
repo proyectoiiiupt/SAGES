@@ -34,6 +34,22 @@ class FileValidationError(ValueError):
     pass
 
 
+def _ensure_within_directory(base_dir: str, target_path: str) -> str:
+    """
+    Verifica mediante realpath y commonpath que target_path permanezca
+    estrictamente contenido dentro de base_dir.
+    """
+    real_base = os.path.realpath(base_dir)
+    real_target = os.path.realpath(target_path)
+    try:
+        common = os.path.commonpath([real_base, real_target])
+    except ValueError:
+        raise FileValidationError('Ruta de almacenamiento no permitida.')
+    if common != real_base:
+        raise FileValidationError('Ruta de almacenamiento no permitida.')
+    return real_target
+
+
 def _detect_mime(file_obj) -> str:
     """
     Lee los primeros 4 bytes del archivo para determinar su tipo real.
@@ -86,36 +102,67 @@ def save_evidence_file(file_obj, sub_folder: str = '', custom_name: str = None) 
     extension = _detect_mime(file_obj)
 
     # 3. Generar nombre único y seguro
-    if custom_name:
-        safe_name = f'{custom_name}.{extension}'
+    if custom_name is not None:
+        raw_custom = str(custom_name).strip()
+        if not raw_custom or '/' in raw_custom or '\\' in raw_custom or '..' in raw_custom:
+            raise FileValidationError('Nombre de archivo inválido.')
+        clean_custom = secure_filename(raw_custom)
+        if not clean_custom or clean_custom in ('.', '..'):
+            raise FileValidationError('Nombre de archivo inválido.')
+        safe_name = f'{clean_custom}.{extension}'
     else:
         unique_id = uuid.uuid4().hex[:12]
         timestamp = datetime.now(timezone.utc).strftime('%Y%m')
         safe_name = f'evidencia_{unique_id}_{timestamp}.{extension}'
 
+    clean_sub_folder = ''
+    if sub_folder:
+        raw_sub = str(sub_folder).strip()
+        if raw_sub.startswith(('/', '\\')) or ':' in raw_sub:
+            raise FileValidationError('Ruta de almacenamiento no permitida.')
+        parts = [p for p in raw_sub.replace('\\', '/').split('/') if p]
+        if not parts or any(p in ('.', '..') for p in parts):
+            raise FileValidationError('Ruta de almacenamiento no permitida.')
+        clean_parts = [secure_filename(p) for p in parts]
+        if any(not p or p in ('.', '..') for p in clean_parts):
+            raise FileValidationError('Ruta de almacenamiento no permitida.')
+        clean_sub_folder = '/'.join(clean_parts)
+
     # 4. Guardar en disco
     base_upload_folder = current_app.config.get('UPLOAD_FOLDER')
     local_base = os.path.abspath(os.path.join(current_app.root_path, '..', 'uploads'))
 
+    active_base = None
     upload_folder = None
     if base_upload_folder:
+        target = os.path.join(base_upload_folder, *clean_sub_folder.split('/')) if clean_sub_folder else base_upload_folder
+        _ensure_within_directory(base_upload_folder, target)
         try:
-            target = os.path.join(base_upload_folder, sub_folder) if sub_folder else base_upload_folder
             os.makedirs(target, exist_ok=True)
+            active_base = base_upload_folder
             upload_folder = target
         except (OSError, PermissionError):
             pass
 
     if not upload_folder:
-        upload_folder = os.path.join(local_base, sub_folder) if sub_folder else local_base
-        os.makedirs(upload_folder, exist_ok=True)
+        target = os.path.join(local_base, *clean_sub_folder.split('/')) if clean_sub_folder else local_base
+        _ensure_within_directory(local_base, target)
+        os.makedirs(target, exist_ok=True)
+        active_base = local_base
+        upload_folder = target
 
     save_path = os.path.join(upload_folder, safe_name)
-    file_obj.save(save_path)
+    real_upload_folder = os.path.realpath(upload_folder)
+    real_save_path = _ensure_within_directory(active_base, save_path)
+    real_save_in_dir = _ensure_within_directory(real_upload_folder, save_path)
+    if real_save_in_dir == real_upload_folder:
+        raise FileValidationError('Nombre de archivo inválido.')
+
+    file_obj.save(real_save_path)
 
     # CREAR LA RUTA RELATIVA PARA LA BASE DE DATOS
     # Usamos posixpath/replace para asegurar barras normales (/) sin importar el SO
-    ruta_relativa = f"{sub_folder}/{safe_name}" if sub_folder else safe_name
+    ruta_relativa = f"{clean_sub_folder}/{safe_name}" if clean_sub_folder else safe_name
 
     return {
         'file_name':   safe_name,

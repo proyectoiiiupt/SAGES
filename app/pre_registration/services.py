@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select
 from app.extensions import db
 from app.utils.email_utils import send_preregistration_email
+from app.utils.file_handler import save_evidence_file, FileValidationError
 from app.binnacle.services import BinnacleService
 from app.binnacle.types import AuditAction, AuditModule, AuditStatus
 
@@ -33,6 +34,9 @@ def _get_institution_state_id(institution):
 
 PENDING_STATUS_CODE = 'STAT-004'
 ACTIVE_STATUS_CODE  = 'STAT-001'
+
+# Lista blanca estricta de tipos de comprobante admitidos en pre-registro
+ALLOWED_DOCUMENT_TYPES = frozenset({'constancia', 'credencial', 'carnet'})
 
 # Matriz de reglas de negocio: niveles educativos permitidos por tipo de institución
 ALLOWED_EDUCATIONAL_LEVELS = {
@@ -496,11 +500,15 @@ def _save_staff_evidence(staff_id: int, evidence_file, document_type: str, ident
         str: Ruta relativa del archivo guardado en el servidor.
     """
     from app.models.staff_evidence_model import StaffEvidence
-    from app.utils.file_handler import save_evidence_file
     from datetime import datetime, timezone
 
+    clean_doc_type = (document_type or '').strip().lower()
+    if clean_doc_type not in ALLOWED_DOCUMENT_TYPES:
+        raise FileValidationError('El tipo de documento seleccionado no es válido.')
+
+    clean_id = ''.join(ch for ch in str(identification_number or '') if ch.isalnum()) or '00000000'
     timestamp   = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
-    custom_name = f'{document_type}_{identification_number}_{timestamp}'
+    custom_name = f'{clean_doc_type}_{clean_id}_{timestamp}'
 
     # Se guarda físicamente en disco usando el helper
     evidence_data = save_evidence_file(
@@ -690,6 +698,14 @@ def create_pre_registration(
         if 'email' in err_str:
             return False, 'Este correo no está disponible para un nuevo registro. Si ya posee una cuenta, por favor inicie sesión o utilice la opción de recuperar contraseña.', 409
         return False, 'Datos duplicados. Verifique la información e intente nuevamente.', 409
+    except FileValidationError as e:
+        db.session.rollback()
+        if evidence_path:
+            try:
+                os.remove(evidence_path)
+            except OSError:
+                pass
+        return False, str(e), 400
     except Exception:
         db.session.rollback()
         if evidence_path:
@@ -816,6 +832,14 @@ def join_existing_institution(
         if 'email' in err_str:
             return False, 'Este correo no está disponible para un nuevo registro. Si ya posee una cuenta, por favor inicie sesión o utilice la opción de recuperar contraseña.', 409
         return False, 'Datos duplicados. Verifique la información e intente nuevamente.', 409
+    except FileValidationError as e:
+        db.session.rollback()
+        if evidence_path:
+            try:
+                os.remove(evidence_path)
+            except OSError:
+                pass
+        return False, str(e), 400
     except Exception:
         db.session.rollback()
         if evidence_path:
@@ -944,6 +968,14 @@ def join_delegated_institution(
         if 'email' in err_str:
             return False, 'Este correo ya está registrado.', 409
         return False, 'Datos duplicados. Verifique la información e intente nuevamente.', 409
+    except FileValidationError as e:
+        db.session.rollback()
+        if evidence_path:
+            try:
+                os.remove(evidence_path)
+            except OSError:
+                pass
+        return False, str(e), 400
     except Exception:
         db.session.rollback()
         if evidence_path:
