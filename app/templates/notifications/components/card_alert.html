@@ -1,6 +1,6 @@
 {# app/templates/notifications/components/card_alert.html #}
 {% macro render_alert_card(notif) %}
-<div class="notification-card notification-card-danger {% if not notif.is_read %}is-unread{% endif %} trigger-modal" data-notif-id="{{ notif.id }}" data-notif-title="{{ notif.title | forceescape }}" data-notif-message="{{ notif.message | forceescape }}" data-notif-date="{{ notif.created_at.isoformat() ~ 'Z' }}" data-notif-extra="{{ (notif.extra_data or {}) | tojson | forceescape }}">
+<div class="notification-card notification-card-danger {% if not notif.is_read %}is-unread{% endif %} trigger-modal" data-notif-id="{{ notif.id }}" data-notif-title="{{ notif.title | forceescape }}" data-notif-message="{{ notif.message | forceescape }}" data-notif-date="{{ notif.created_at.isoformat() }}" data-notif-extra="{{ (notif.extra_data or {}) | tojson | forceescape }}">
     <div class="alert-icon-wrapper">
         <div class="alert-icon-circle">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -30,7 +30,7 @@
             
             <div class="meta-item">
                 <span class="meta-label">Fecha del evento</span>
-                <span class="meta-value local-datetime text-danger" data-utc="{{ notif.created_at.isoformat() ~ 'Z' }}" data-format="standard">{{ notif.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                <span class="meta-value local-datetime text-danger" data-utc="{{ notif.created_at.isoformat() }}" data-format="standard">{{ notif.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
             </div>
             
             {% if notif.extra_data is mapping and notif.extra_data.get('days_elapsed') %}

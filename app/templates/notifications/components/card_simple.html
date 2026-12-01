@@ -1,6 +1,6 @@
 {# app/templates/notifications/components/card_simple.html #}
 {% macro render_simple_card(notif) %}
-<div class="notification-card notification-card-simple {% if not notif.is_read %}is-unread{% endif %} trigger-modal" data-notif-id="{{ notif.id }}" data-notif-title="{{ notif.title | forceescape }}" data-notif-message="{{ notif.message | forceescape }}" data-notif-date="{{ notif.created_at.isoformat() ~ 'Z' }}" data-notif-extra="{{ (notif.extra_data or {}) | tojson | forceescape }}">
+<div class="notification-card notification-card-simple {% if not notif.is_read %}is-unread{% endif %} trigger-modal" data-notif-id="{{ notif.id }}" data-notif-title="{{ notif.title | forceescape }}" data-notif-message="{{ notif.message | forceescape }}" data-notif-date="{{ notif.created_at.isoformat() }}" data-notif-extra="{{ (notif.extra_data or {}) | tojson | forceescape }}">
     <div class="simple-icon">
         {% if notif.type == 'INFO' %}
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
@@ -15,7 +15,7 @@
     <div class="simple-content">
         <h4 class="simple-title">{{ notif.title }}</h4>
         <p class="simple-message">{{ notif.message }}</p>
-        <span class="simple-time local-datetime" data-utc="{{ notif.created_at.isoformat() ~ 'Z' }}" data-format="standard">{{ notif.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+        <span class="simple-time local-datetime" data-utc="{{ notif.created_at.isoformat() }}" data-format="standard">{{ notif.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
     </div>
     <div class="simple-actions">
         {% if notif.redirect_url %}
