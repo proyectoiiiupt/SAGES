@@ -37,7 +37,6 @@ from app.pre_registration.forms import (
 )
 from app.pre_registration import services
 from app.extensions import csrf, limiter
-from app.utils.file_handler import save_evidence_file, FileValidationError
 
 
 # ─────────────────────────────────────────────
@@ -102,7 +101,13 @@ def delegated_register():
         return redirect(url_for('pre_registration.register'))
         
     payload = read_invitation_token(token)
-    if not payload:
+    required_keys = ('institution_id', 'position_id', 'email', 'identification_number')
+    if (
+        not isinstance(payload, dict)
+        or any(not payload.get(k) for k in required_keys)
+        or isinstance(payload.get('institution_id'), bool)
+        or isinstance(payload.get('position_id'), bool)
+    ):
         flash('El enlace de invitación ha expirado o no es válido.', 'danger')
         return redirect(url_for('pre_registration.register'))
         

@@ -619,6 +619,45 @@ def _save_staff_evidence(staff_id: int, evidence_file, document_type: str, ident
     return evidence_data['file_path']
 
 
+def _remove_evidence_file(evidence_path: str | None) -> None:
+    """
+    Elimina de forma segura un archivo de evidencia huérfano tras un rollback,
+    resolviendo la ruta relativa respecto a UPLOAD_FOLDER (y el fallback local uploads)
+    con validación estricta de contención mediante realpath/commonpath.
+    """
+    if not evidence_path:
+        return
+
+    rel_parts = [p for p in str(evidence_path).replace('\\', '/').lstrip('/').split('/') if p]
+    if not rel_parts or any(p in ('.', '..') or ':' in p for p in rel_parts):
+        return
+
+    candidate_bases: list[str] = []
+    configured_base = current_app.config.get('UPLOAD_FOLDER')
+    if configured_base:
+        candidate_bases.append(configured_base)
+    local_base = os.path.abspath(os.path.join(current_app.root_path, '..', 'uploads'))
+    if local_base not in candidate_bases:
+        candidate_bases.append(local_base)
+
+    for base_dir in candidate_bases:
+        real_base = os.path.realpath(base_dir)
+        candidate_path = os.path.join(base_dir, *rel_parts)
+        real_candidate = os.path.realpath(candidate_path)
+        try:
+            if os.path.commonpath([real_base, real_candidate]) != real_base or real_candidate == real_base:
+                continue
+        except ValueError:
+            continue
+        if os.path.isfile(real_candidate):
+            try:
+                os.remove(real_candidate)
+                return
+            except OSError as exc:
+                logger.warning("No se pudo eliminar archivo de evidencia huérfano %s: %s", real_candidate, exc)
+                return
+
+
 def create_pre_registration(
     inst_data: dict,
     person_data: dict,
@@ -735,6 +774,7 @@ def create_pre_registration(
         )
 
         db.session.commit()
+        evidence_path = None  # Transacción confirmada; el archivo ya no es huérfano
 
         try:
             from app.notifications.services import NotificationService
@@ -785,11 +825,7 @@ def create_pre_registration(
     except IntegrityError as e:
         db.session.rollback()
         # Borrar rastro físico del archivo en caso de colisión SQL
-        if evidence_path:
-            try:
-                os.remove(evidence_path)
-            except OSError:
-                pass
+        _remove_evidence_file(evidence_path)
         err_str = str(e.orig).lower()
         if 'plantel_code' in err_str:
             return False, 'El código de plantel ya se encuentra registrado en el sistema.', 409
@@ -800,19 +836,11 @@ def create_pre_registration(
         return False, 'Datos duplicados. Verifique la información e intente nuevamente.', 409
     except FileValidationError as e:
         db.session.rollback()
-        if evidence_path:
-            try:
-                os.remove(evidence_path)
-            except OSError:
-                pass
+        _remove_evidence_file(evidence_path)
         return False, str(e), 400
     except Exception:
         db.session.rollback()
-        if evidence_path:
-            try:
-                os.remove(evidence_path)
-            except OSError:
-                pass
+        _remove_evidence_file(evidence_path)
         logger.error("Error al crear pre-registro", exc_info=True)
         return False, 'Ocurrió un error interno. Por favor intente nuevamente o contacte al administrador.', 500
 
@@ -875,6 +903,7 @@ def join_existing_institution(
         )
 
         db.session.commit()
+        evidence_path = None  # Transacción confirmada; el archivo ya no es huérfano
 
         try:
             from app.notifications.services import NotificationService
@@ -924,12 +953,7 @@ def join_existing_institution(
 
     except IntegrityError as e:
         db.session.rollback()
-        if evidence_path:
-            import os
-            try:
-                os.remove(evidence_path)
-            except OSError:
-                pass
+        _remove_evidence_file(evidence_path)
         err_str = str(e.orig).lower()
         if 'identification_number' in err_str:
             return False, 'Este número de identificación no está disponible para registro. Si cree que esto es un error o ya tiene cuenta, contacte a soporte.', 409
@@ -938,20 +962,11 @@ def join_existing_institution(
         return False, 'Datos duplicados. Verifique la información e intente nuevamente.', 409
     except FileValidationError as e:
         db.session.rollback()
-        if evidence_path:
-            try:
-                os.remove(evidence_path)
-            except OSError:
-                pass
+        _remove_evidence_file(evidence_path)
         return False, str(e), 400
     except Exception:
         db.session.rollback()
-        if evidence_path:
-            import os
-            try:
-                os.remove(evidence_path)
-            except OSError:
-                pass
+        _remove_evidence_file(evidence_path)
         logger.error("Error en join_existing_institution", exc_info=True)
         return False, 'Ocurrió un error interno. Por favor intente nuevamente o contacte al administrador.', 500
 
@@ -1018,6 +1033,7 @@ def join_delegated_institution(
         )
 
         db.session.commit()
+        evidence_path = None  # Transacción confirmada; el archivo ya no es huérfano
 
         try:
             from app.notifications.services import NotificationService
@@ -1067,12 +1083,7 @@ def join_delegated_institution(
 
     except IntegrityError as e:
         db.session.rollback()
-        if evidence_path:
-            import os
-            try:
-                os.remove(evidence_path)
-            except OSError:
-                pass
+        _remove_evidence_file(evidence_path)
         err_str = str(e.orig).lower()
         if 'identification_number' in err_str:
             return False, 'Este número de identificación ya está registrado.', 409
@@ -1081,19 +1092,10 @@ def join_delegated_institution(
         return False, 'Datos duplicados. Verifique la información e intente nuevamente.', 409
     except FileValidationError as e:
         db.session.rollback()
-        if evidence_path:
-            try:
-                os.remove(evidence_path)
-            except OSError:
-                pass
+        _remove_evidence_file(evidence_path)
         return False, str(e), 400
     except Exception:
         db.session.rollback()
-        if evidence_path:
-            import os
-            try:
-                os.remove(evidence_path)
-            except OSError:
-                pass
+        _remove_evidence_file(evidence_path)
         logger.error("Error en join_delegated_institution", exc_info=True)
         return False, 'Ocurrió un error interno. Por favor intente nuevamente o contacte al administrador.', 500
