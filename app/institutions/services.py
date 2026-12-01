@@ -1089,6 +1089,47 @@ _INVITE_EMAIL_RE = re.compile(
 _INVITE_CEDULA_RE = re.compile(r'^\d{7,8}$')
 
 
+def has_valid_email_domain(email):
+    """Comprueba si el dominio del correo tiene registros MX con timeout controlado.
+
+    Returns:
+        bool | None: True si tiene registros MX, False si el dominio no existe
+        (NXDOMAIN) o no tiene registros MX (NoAnswer), None ante errores
+        transitorios de red/timeout.
+    """
+    domain = (email or '').rsplit('@', 1)[-1].lower()
+    if not domain:
+        return False
+    try:
+        import dns.resolver
+    except ImportError:
+        return None
+
+    try:
+        resolver = dns.resolver.Resolver()
+        resolver.lifetime = 3.0
+        resolver.timeout = 2.0
+        answers = resolver.resolve(domain, 'MX')
+        return bool(answers)
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+        return False
+    except Exception:
+        return None
+
+
+def has_pending_registration(person):
+    """Retorna True si la persona tiene un registro pendiente (STAT-004) o activo sin User."""
+    if not person or person.user:
+        return False
+    for staff in (person.institutional_staff or []):
+        status_code = staff.status.status_code if staff.status else None
+        if status_code == 'STAT-004' or (status_code and status_code not in ('STAT-008', 'STAT-010')):
+            return True
+        if status_code is None and getattr(staff, 'status_id', None) not in (8, 10):
+            return True
+    return False
+
+
 def create_institution_invitation(institution_id, invited_by_user, email, identification_number, position_id):
     """Crea una invitación para un colaborador de la institución del solicitante.
 
@@ -1113,21 +1154,29 @@ def create_institution_invitation(institution_id, invited_by_user, email, identi
             'El formato del correo electrónico no es válido (Ej: usuario@dominio.com).'
         )
 
+    if has_valid_email_domain(email) is False:
+        raise ValueError(
+            'El dominio del correo no existe o no tiene un registro MX válido'
+        )
+
     # --- Validación de formato de cédula (backend, defensa en profundidad) ---
     if not _INVITE_CEDULA_RE.match(identification_number):
         raise ValueError(
             'Formato de cédula inválido. La cédula debe tener entre 7 y 8 dígitos numéricos.'
         )
 
-    # La cédula y el correo no deben pertenecer a un usuario existente.
-    existing_person = Person.query.filter(
+    # La cédula y el correo no deben pertenecer a un usuario existente ni a un registro pendiente.
+    existing_persons = Person.query.filter(
         or_(
             Person.identification_number == identification_number,
             db.func.lower(Person.email) == email
         )
-    ).first()
-    if existing_person and existing_person.user:
-        raise ValueError('La persona ya tiene un usuario registrado')
+    ).all()
+    for existing_person in existing_persons:
+        if existing_person.user:
+            raise ValueError('La persona ya tiene un usuario registrado')
+        if has_pending_registration(existing_person):
+            raise ValueError('La persona ya tiene un registro pendiente de aprobación')
 
     # Validar las referencias antes de generar y enviar el enlace.
     position = db.session.get(Position, position_id)

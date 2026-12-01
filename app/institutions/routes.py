@@ -11,7 +11,8 @@ from app.institutions import institutions_bp
 from app.institutions.services import (
     get_all_institutions, get_institution_by_id, get_filter_options,
     toggle_institution_status, get_institution_users, update_institution_contact_infrastructure,
-    get_user_state_info, create_institution_invitation, get_city_by_parish_id
+    get_user_state_info, create_institution_invitation, get_city_by_parish_id,
+    has_valid_email_domain, has_pending_registration
 )
 from app.decorators import role_required, check_permissions, institution_active_required
 from app.models.municipality_model import Municipality
@@ -30,20 +31,6 @@ from app.binnacle.services import BinnacleService
 from app.binnacle.types import AuditModule, AuditAction, AuditStatus
 
 EMAIL_REGEX = re.compile(r'^[A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$')
-
-
-def _has_valid_email_domain(email):
-    """Comprueba si el dominio del correo tiene registros MX con timeout controlado."""
-    domain = email.rsplit('@', 1)[1].lower()
-    try:
-        import dns.resolver
-        resolver = dns.resolver.Resolver()
-        resolver.lifetime = 3.0
-        resolver.timeout = 2.0
-        answers = resolver.resolve(domain, 'MX')
-        return bool(answers)
-    except Exception:
-        return None
 
 
 @institutions_bp.route('/', methods=['GET'])
@@ -718,14 +705,18 @@ def validate_identification():
         from app.models.person_model import Person
         existing_person = Person.query.filter_by(identification_number=identification_number).first()
 
-        # Solo marcamos como existente si ya tiene cuenta de usuario activa
+        # Marcamos como existente si ya tiene cuenta de usuario o registro pendiente (STAT-004)
         if existing_person and existing_person.user:
             return jsonify({
                 'exists': True,
                 'message': 'Esta cédula ya está registrada con un usuario en el sistema'
             })
-        else:
-            return jsonify({'exists': False, 'message': 'Cédula disponible'})
+        if existing_person and has_pending_registration(existing_person):
+            return jsonify({
+                'exists': True,
+                'message': 'Esta cédula ya tiene un registro pendiente de aprobación en el sistema'
+            })
+        return jsonify({'exists': False, 'message': 'Cédula disponible'})
 
     except Exception as e:
         current_app.logger.error("Error en validate_identification", exc_info=True)
@@ -761,8 +752,14 @@ def validate_email():
                 'valid': False,
                 'message': 'Este correo ya tiene un usuario registrado en el sistema'
             })
+        if existing_person and has_pending_registration(existing_person):
+            return jsonify({
+                'exists': True,
+                'valid': False,
+                'message': 'Este correo ya tiene un registro pendiente de aprobación en el sistema'
+            })
 
-        domain_exists = _has_valid_email_domain(email)
+        domain_exists = has_valid_email_domain(email)
         if domain_exists is False:
             return jsonify({
                 'exists': False,
