@@ -184,6 +184,7 @@ class InstitutionSuperAdminEditForm(InstitutionStateAdminEditForm):
 
     plantel_code = StringField(
         'Código del Plantel (DEA)',
+        filters=[lambda x: x.strip().upper() if isinstance(x, str) else x],
         validators=[
             DataRequired(message='El código del plantel es requerido'),
             Regexp(r'^[A-Z0-9\-]{4,20}$', message='Formato inválido. Debe contener entre 4 y 20 caracteres (mayúsculas, números y guiones)'),
