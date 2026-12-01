@@ -39,6 +39,53 @@ from app.pre_registration import services
 from app.extensions import csrf, limiter
 
 
+def _parse_json_object_body() -> tuple[dict | None, tuple | None]:
+    """
+    Extrae el cuerpo JSON de la petición asegurando que, si existe, sea un objeto (dict).
+    """
+    raw = request.get_json(silent=True)
+    if raw is None:
+        return {}, None
+    if not isinstance(raw, dict):
+        return None, (jsonify({'error': 'Formato de datos inválido.'}), 400)
+    return raw, None
+
+
+_INSTITUTION_STR_FIELDS = frozenset({
+    'plantel_code', 'institution_name', 'institution_prefix', 'institution_acronym',
+    'institution_type_id', 'phone', 'address',
+})
+_INSTITUTION_INT_FIELDS = frozenset({
+    'institution_scope_id', 'institution_dependency_id', 'parish_id',
+})
+_PERSON_STR_FIELDS = frozenset({
+    'identification_type', 'identification_number', 'first_name', 'second_name',
+    'last_name', 'middle_name', 'email', 'mobile', 'phone',
+})
+_PERSON_INT_FIELDS = frozenset({'position_id'})
+
+
+def _has_valid_field_types(
+    raw: dict,
+    str_fields: frozenset[str] = frozenset(),
+    int_fields: frozenset[str] = frozenset(),
+) -> bool:
+    """
+    Verifica que los campos presentes (no None) en un objeto JSON tengan tipos escalares
+    compatibles con WTForms antes de instanciar Form(data=...), evitando TypeError (HTTP 500)
+    y coerción implícita de booleanos a enteros (True -> 1).
+    """
+    for key in str_fields:
+        val = raw.get(key)
+        if val is not None and not isinstance(val, str):
+            return False
+    for key in int_fields:
+        val = raw.get(key)
+        if val is not None and (isinstance(val, bool) or not isinstance(val, (int, str))):
+            return False
+    return True
+
+
 # ─────────────────────────────────────────────
 # Vista principal (renderiza el template HTML)
 # ─────────────────────────────────────────────
@@ -165,7 +212,12 @@ def validate_plantel():
                    no está activa ni disponible para registros.
             - 409: Si la institución ya existe y está disponible para vinculación.
     """
-    payload = request.get_json(silent=True) or {}
+    payload, err_resp = _parse_json_object_body()
+    if err_resp:
+        return err_resp
+
+    if not _has_valid_field_types(payload, str_fields=frozenset({'plantel_code'})):
+        return jsonify({'error': 'Formato de datos inválido.'}), 400
 
     # Instanciar form con los datos JSON (data= acepta dict directamente)
     form = PlantelCodeForm(data=payload)
@@ -244,7 +296,12 @@ def validate_email():
             - 400: Si el formato del correo es inválido.
             - 409: Si el correo electrónico ya se encuentra registrado.
     """
-    payload = request.get_json(silent=True) or {}
+    payload, err_resp = _parse_json_object_body()
+    if err_resp:
+        return err_resp
+
+    if not _has_valid_field_types(payload, str_fields=frozenset({'email'})):
+        return jsonify({'error': 'Formato de datos inválido.'}), 400
 
     form = EmailCheckForm(data=payload)
 
@@ -281,7 +338,13 @@ def validate_cedula():
             - 400: Si el formato del número de identificación es inválido.
             - 409: Si el número de identificación ya se encuentra registrado.
     """
-    payload = request.get_json(silent=True) or {}
+    payload, err_resp = _parse_json_object_body()
+    if err_resp:
+        return err_resp
+
+    if not _has_valid_field_types(payload, str_fields=frozenset({'identification_number'})):
+        return jsonify({'error': 'Formato de datos inválido.'}), 400
+
     form = CedulaCheckForm(data=payload)
 
     if not form.validate():
@@ -374,6 +437,9 @@ def complete_registration():
     except (json.JSONDecodeError, TypeError):
         return jsonify({'errors': ['Datos del formulario inválidos.']}), 400
 
+    if not isinstance(payload, dict):
+        return jsonify({'errors': ['Datos del formulario inválidos.']}), 400
+
     # ── Extraer archivo y tipo de documento ───────────────────────────────
     evidence_file = request.files.get('evidence')
     document_type = (request.form.get('document_type') or '').strip().lower()
@@ -389,14 +455,19 @@ def complete_registration():
 
     if is_delegated:
         # ── RUTA C: Unirse a una institución mediante invitación delegada ──
-        invitation_token = payload.get('invitation_token') or ''
+        raw_token = payload.get('invitation_token')
+        invitation_token = raw_token.strip() if isinstance(raw_token, str) else ''
         from app.utils.invitation_utils import read_invitation_token
-        token_payload = read_invitation_token(invitation_token)
-        
-        if not token_payload:
+        token_payload = read_invitation_token(invitation_token) if invitation_token else None
+
+        if not isinstance(token_payload, dict):
             return jsonify({'errors': ['El token de invitación es inválido o ha expirado.']}), 400
 
-        person_raw  = payload.get('person', {})
+        person_raw = payload.get('person')
+        if not isinstance(person_raw, dict) or not _has_valid_field_types(
+            person_raw, _PERSON_STR_FIELDS, _PERSON_INT_FIELDS
+        ):
+            return jsonify({'errors': ['Los datos del representante son inválidos.']}), 400
         person_form = PersonForm(data=person_raw)
 
         person_errors: list[str] = []
@@ -432,12 +503,17 @@ def complete_registration():
 
     elif join_existing:
         # ── RUTA B: Unirse a una institución existente ────────────────
-        plantel_code_existing = payload.get('plantel_code_existing', '').strip().upper()
+        raw_plantel_existing = payload.get('plantel_code_existing')
+        plantel_code_existing = raw_plantel_existing.strip().upper() if isinstance(raw_plantel_existing, str) else ''
         if not plantel_code_existing:
             return jsonify({'errors': ['El código de plantel de la institución es requerido.']}), 400
 
         # Validar solo la sección de persona
-        person_raw  = payload.get('person', {})
+        person_raw = payload.get('person')
+        if not isinstance(person_raw, dict) or not _has_valid_field_types(
+            person_raw, _PERSON_STR_FIELDS, _PERSON_INT_FIELDS
+        ):
+            return jsonify({'errors': ['Los datos del representante son inválidos.']}), 400
         person_form = PersonForm(data=person_raw)
 
         person_errors: list[str] = []
@@ -468,8 +544,15 @@ def complete_registration():
 
     else:
         # ── RUTA A: Registrar nueva institución (flujo original) ──────────
-        inst_raw   = payload.get('institution', {})
-        person_raw = payload.get('person', {})
+        inst_raw   = payload.get('institution')
+        person_raw = payload.get('person')
+        if (
+            not isinstance(inst_raw, dict)
+            or not isinstance(person_raw, dict)
+            or not _has_valid_field_types(inst_raw, _INSTITUTION_STR_FIELDS, _INSTITUTION_INT_FIELDS)
+            or not _has_valid_field_types(person_raw, _PERSON_STR_FIELDS, _PERSON_INT_FIELDS)
+        ):
+            return jsonify({'errors': ['Datos del formulario inválidos.']}), 400
 
         # Validar ambas secciones con WTForms
         inst_form   = InstitutionForm(data=inst_raw)
