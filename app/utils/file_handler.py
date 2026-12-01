@@ -68,7 +68,12 @@ def _detect_mime(file_obj) -> str:
     )
 
 
-def save_evidence_file(file_obj, sub_folder: str = '', custom_name: str = None) -> dict:
+def save_evidence_file(
+    file_obj,
+    sub_folder: str = '',
+    custom_name: str = None,
+    max_size: int | None = None,
+) -> dict:
     """
     Valida y guarda de forma segura un archivo.
 
@@ -76,6 +81,7 @@ def save_evidence_file(file_obj, sub_folder: str = '', custom_name: str = None) 
         file_obj: Objeto FileStorage de Flask.
         sub_folder: Subcarpeta opcional dentro de UPLOAD_FOLDER donde se guardará el archivo.
         custom_name: Nombre base opcional (sin extensión) para el archivo. Si no se provee, se genera uno aleatorio.
+        max_size: Tamaño máximo opcional en bytes para el archivo.
 
     Returns:
         dict con claves: file_name, file_path, format, file_weight.
@@ -91,11 +97,22 @@ def save_evidence_file(file_obj, sub_folder: str = '', custom_name: str = None) 
     file_size = file_obj.tell()
     file_obj.seek(0)
 
-    max_size = current_app.config.get('MAX_CONTENT_LENGTH', 2 * 1024 * 1024)
-    if file_size > max_size:
+    config_max = current_app.config.get('MAX_CONTENT_LENGTH')
+    if max_size is not None:
+        effective_max_size = (
+            min(max_size, config_max)
+            if isinstance(config_max, int) and not isinstance(config_max, bool) and config_max > 0
+            else max_size
+        )
+    elif isinstance(config_max, int) and not isinstance(config_max, bool) and config_max > 0:
+        effective_max_size = config_max
+    else:
+        effective_max_size = MAX_EVIDENCE_SIZE
+
+    if file_size > effective_max_size:
         raise FileValidationError(
             f'El archivo supera el tamaño máximo permitido de '
-            f'{max_size / 1024 / 1024:.1f}MB ({file_size / 1024 / 1024:.1f}MB recibidos).'
+            f'{effective_max_size / 1024 / 1024:.1f}MB ({file_size / 1024 / 1024:.1f}MB recibidos).'
         )
 
     # 2. Detectar MIME type real (basado en bytes, no en extensión)

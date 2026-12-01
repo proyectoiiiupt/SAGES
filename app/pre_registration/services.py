@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select
 from app.extensions import db
 from app.utils.email_utils import send_preregistration_email
-from app.utils.file_handler import save_evidence_file, FileValidationError
+from app.utils.file_handler import save_evidence_file, FileValidationError, MAX_EVIDENCE_SIZE
 from app.binnacle.services import BinnacleService
 from app.binnacle.types import AuditAction, AuditModule, AuditStatus
 
@@ -606,6 +606,7 @@ def _save_staff_evidence(staff_id: int, evidence_file, document_type: str, ident
         file_obj    = evidence_file,
         sub_folder  = f'staff_evidences/{staff_id}',
         custom_name = custom_name,
+        max_size    = MAX_EVIDENCE_SIZE,
     )
 
     evidence = StaffEvidence(
