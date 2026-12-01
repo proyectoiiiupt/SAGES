@@ -2,6 +2,7 @@ from datetime import datetime
 from flask import Blueprint, jsonify, render_template, request
 from flask_login import login_required, current_user
 from sqlalchemy import and_, or_
+from sqlalchemy.orm import joinedload
 from app.extensions import limiter
 from app.decorators import role_required, check_permissions
 from app.models.binnacle_model import Binnacle 
@@ -101,7 +102,13 @@ def _apply_audit_filters(query, fecha_desde, fecha_hasta, modulo, accion, usuari
 @check_permissions('view_admin_panel')
 @limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def index():
-    registros = Binnacle.query.order_by(Binnacle.created_at.desc()).limit(20).all()
+    registros = (
+        Binnacle.query
+        .options(joinedload(Binnacle.user).joinedload(User.person))
+        .order_by(Binnacle.created_at.desc())
+        .limit(20)
+        .all()
+    )
     
     logs_formateados = []
     for r in registros:
@@ -222,7 +229,8 @@ def get_logs_filtered():
         return jsonify({"success": False, "message": "Formato de fecha inválido. Use YYYY-MM-DD."}), 400
 
     query = _apply_audit_filters(
-        Binnacle.query, fecha_desde, fecha_hasta, modulo, accion, usuario, estatus
+        Binnacle.query.options(joinedload(Binnacle.user).joinedload(User.person)),
+        fecha_desde, fecha_hasta, modulo, accion, usuario, estatus
     )
     query = query.order_by(Binnacle.created_at.desc())
     pagination = query.paginate(page=page, per_page=15, error_out=False)
