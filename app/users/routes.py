@@ -302,11 +302,16 @@ def edit_user(user_id):
                     changed_fields["Sede"] = new_place.name
                     comp_staff.place_id = new_place.id
                     
-            person._skip_auto_audit = True
-            if staff_record:
-                staff_record._skip_auto_audit = True
-            if comp_staff:
-                comp_staff._skip_auto_audit = True
+            from app.binnacle.listeners import extract_entity_delta
+
+            audit_old = {}
+            audit_new = {}
+            for _entity in (person, staff_record, comp_staff):
+                if _entity is not None:
+                    _o, _n = extract_entity_delta(_entity)
+                    audit_old.update(_o)
+                    audit_new.update(_n)
+                    _entity._skip_auto_audit = True
 
             db.session.commit()
 
@@ -319,7 +324,9 @@ def edit_user(user_id):
                     description=f"Actualización de datos del usuario {target_full_name} ({user.user_code}): {campos_str}.",
                     target_table='sages.users',
                     record_id=user.id,
-                    status=AuditStatus.MODIFICADO.value
+                    status=AuditStatus.MODIFICADO.value,
+                    old_values=audit_old or None,
+                    new_values=audit_new or None
                 )
             
             try:
