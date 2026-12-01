@@ -6,6 +6,7 @@ from app.decorators import role_required, check_permissions
 from app.models.binnacle_model import Binnacle 
 from app.models.person_model import Person
 from app.models.user_model import User
+from app.binnacle.types import AuditModule, AuditAction, MODULE_ACTIONS_MAP
 from app.utils.timezone import to_caracas_time, caracas_date_range_to_utc, get_caracas_today
 
 binnacle_bp = Blueprint('binnacle', __name__, url_prefix='/binnacle')
@@ -104,7 +105,17 @@ def index():
             "status": "Fallido" if "FALLIDO" in (r.action_type or "").upper() else "Completado"
         })
         
-    return render_template('audit_log.html', logs=logs_formateados)
+    audit_modules = [m.value for m in AuditModule if m != AuditModule.SERVICES]
+    audit_actions = [a.value for a in AuditAction]
+
+    return render_template(
+        'dashboard/audit_log.html',
+        logs=logs_formateados,
+        audit_modules=audit_modules,
+        audit_actions=audit_actions,
+        module_actions_map=MODULE_ACTIONS_MAP,
+        max_date=get_caracas_today().isoformat(),
+    )
 
 # --- RUTA DEL MODAL FORENSE ---
 @binnacle_bp.route('/api/logs/<int:log_id>', methods=['GET'])
