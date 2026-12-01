@@ -634,16 +634,27 @@
 
         diffContent.innerHTML = '';
 
-        if (data.operation.action_type === 'CREAR') {
+        const actionType = (data.operation.action_type || '').toUpperCase();
+        const hasDiff = Array.isArray(data.diff) && data.diff.length > 0;
+        const isCreationAction = (
+            actionType === 'CREAR' ||
+            actionType.startsWith('REGISTRO_') ||
+            ['SOLICITUD_NUEVA_INSTITUCION', 'RADICAR_SOLICITUD'].includes(actionType)
+        );
+        const isPureInsertion = isCreationAction && hasDiff && data.diff.every(
+            item => item.old_value === null || item.old_value === undefined
+        );
+
+        if (isPureInsertion) {
             let html = `<p style="font-size: 0.85rem; color: #475569; margin-bottom: 10px;">Nuevo registro insertado con los siguientes parámetros:</p>`;
             html += `<table class="diff-table"><thead><tr><th>Campo</th><th>Valor Asignado</th></tr></thead><tbody>`;
-            (data.diff || []).forEach(item => {
+            data.diff.forEach(item => {
                 html += `<tr><td>${escapeHtml(item.field_label)}</td><td class="diff-new">${formatDiffValue(item.new_value)}</td></tr>`;
             });
             html += `</tbody></table>`;
             diffContent.innerHTML = html;
 
-        } else if (['ACTUALIZAR', 'MODIFICAR', 'CAMBIO_ESTATUS'].includes(data.operation.action_type) && data.diff && data.diff.length > 0) {
+        } else if (hasDiff) {
             let html = `<table class="diff-table"><thead><tr><th>Campo Modificado</th><th>Valor Anterior</th><th>Valor Nuevo</th></tr></thead><tbody>`;
             data.diff.forEach(item => {
                 html += `<tr><td>${escapeHtml(item.field_label)}</td><td class="diff-old">${formatDiffValue(item.old_value)}</td><td class="diff-new">${formatDiffValue(item.new_value)}</td></tr>`;
