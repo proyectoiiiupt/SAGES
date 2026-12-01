@@ -166,6 +166,16 @@ def delegated_register():
         flash('La institución asociada a esta invitación no se encuentra activa o disponible para nuevos registros.', 'danger')
         return redirect(url_for('pre_registration.register'))
 
+    token_email = str(payload.get('email') or '').strip().lower()
+    token_cedula = str(payload.get('identification_number') or '').strip()
+    if not token_email or not token_cedula:
+        flash('El enlace de invitación ha expirado o no es válido.', 'danger')
+        return redirect(url_for('pre_registration.register'))
+
+    if not services.is_identification_available(token_cedula) or not services.is_email_available(token_email, token_cedula):
+        flash('Esta invitación ya fue utilizada o los datos asociados ya se encuentran registrados en el sistema. Si ya posee una cuenta, inicie sesión.', 'warning')
+        return redirect(url_for('pre_registration.register'))
+
     parish = inst.parish
     muni = parish.municipality if parish else None
     state = muni.state if muni else None
