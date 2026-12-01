@@ -108,23 +108,27 @@ def delegated_register():
         
     # Enriquecer payload con los datos completos de la institución para la Declaración Jurada
     from app.institutions.services import get_institution_by_id
-    inst = get_institution_by_id(payload.get('institution_id'))
-    if inst:
-        parish = inst.parish
-        muni = parish.municipality if parish else None
-        state = muni.state if muni else None
-        geo_parts = [p.name for p in [state, muni, parish] if p]
-        geo_str = ' / '.join(geo_parts)
-        address_str = f"{geo_str} - {inst.address}" if geo_str and inst.address else (inst.address or '-')
-        
-        payload['plantel_code'] = inst.plantel_code
-        payload['institution'] = {
-            'name': inst.institution_name,
-            'type': inst.institution_type.name if inst.institution_type else '-',
-            'scope': inst.institution_scope.name if inst.institution_scope else '-',
-            'dependency': inst.institution_dependency.name if inst.institution_dependency else '-',
-            'address': address_str
-        }
+    institution_id = payload.get('institution_id')
+    inst = get_institution_by_id(institution_id) if institution_id else None
+    if not inst or not services.is_institution_active(inst):
+        flash('La institución asociada a esta invitación no se encuentra activa o disponible para nuevos registros.', 'danger')
+        return redirect(url_for('pre_registration.register'))
+
+    parish = inst.parish
+    muni = parish.municipality if parish else None
+    state = muni.state if muni else None
+    geo_parts = [p.name for p in [state, muni, parish] if p]
+    geo_str = ' / '.join(geo_parts)
+    address_str = f"{geo_str} - {inst.address}" if geo_str and inst.address else (inst.address or '-')
+
+    payload['plantel_code'] = inst.plantel_code
+    payload['institution'] = {
+        'name': inst.institution_name,
+        'type': inst.institution_type.name if inst.institution_type else '-',
+        'scope': inst.institution_scope.name if inst.institution_scope else '-',
+        'dependency': inst.institution_dependency.name if inst.institution_dependency else '-',
+        'address': address_str
+    }
         
     # Agregamos el token original al payload para poder enviarlo al frontend
     payload['token'] = token
@@ -424,7 +428,7 @@ def complete_registration():
 
     elif join_existing:
         # ── RUTA B: Unirse a una institución existente ────────────────
-        plantel_code_existing = payload.get('plantel_code_existing', '').strip()
+        plantel_code_existing = payload.get('plantel_code_existing', '').strip().upper()
         if not plantel_code_existing:
             return jsonify({'errors': ['El código de plantel de la institución es requerido.']}), 400
 

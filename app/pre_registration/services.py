@@ -106,6 +106,15 @@ def generate_person_code() -> str:
     return _generate_short_code('PERS', Person, 'person_code')
 
 
+def is_institution_active(institution) -> bool:
+    """
+    Verifica si una institución existe y se encuentra en estatus Activo (STAT-001).
+    """
+    if not institution:
+        return False
+    return getattr(institution.status, 'status_code', None) == ACTIVE_STATUS_CODE
+
+
 def can_person_reapply(person) -> bool:
     """
     Determina si una persona existente puede volver a postularse por pre-registro.
@@ -743,9 +752,13 @@ def join_existing_institution(
 
     evidence_path = None
     try:
-        institution = Institution.query.filter_by(plantel_code=plantel_code).first()
+        clean_plantel_code = (plantel_code or '').strip().upper()
+        institution = Institution.query.filter_by(plantel_code=clean_plantel_code).first()
         if not institution:
             return False, 'La institución indicada no se encuentra registrada en el sistema.', 404
+
+        if not is_institution_active(institution):
+            return False, 'La institución seleccionada no se encuentra activa para vincular nuevos representantes.', 400
 
         pending_status = Status.query.filter_by(status_code=PENDING_STATUS_CODE).first()
         if not pending_status:
@@ -879,9 +892,12 @@ def join_delegated_institution(
     evidence_path = None
     try:
         institution_id = token_payload.get('institution_id')
-        institution = db.session.get(Institution, institution_id)
+        institution = db.session.get(Institution, institution_id) if institution_id else None
         if not institution:
             return False, 'La institución vinculada a la invitación no existe o fue eliminada.', 404
+
+        if not is_institution_active(institution):
+            return False, 'La institución vinculada a la invitación no se encuentra activa para nuevos registros.', 400
 
         pending_status = Status.query.filter_by(status_code=PENDING_STATUS_CODE).first()
         if not pending_status:
