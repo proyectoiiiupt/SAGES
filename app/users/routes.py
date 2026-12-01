@@ -730,8 +730,13 @@ def get_evidence(staff_id):
         if not admin_state_id or admin_state_id != req_state_id:
             return jsonify({'status': 'error', 'message': 'No tiene permisos para consultar evidencias de otra jurisdicción territorial.'}), 403
 
-    # Buscamos la evidencia del usuario usando el modelo correcto
-    evidence = StaffEvidence.query.filter_by(institutional_staff_id=staff_id).first()
+    # Buscamos la evidencia más reciente del usuario usando el modelo correcto
+    evidence = (
+        StaffEvidence.query
+        .filter_by(institutional_staff_id=staff_id)
+        .order_by(StaffEvidence.id.desc())
+        .first()
+    )
 
     if not evidence or not evidence.file_path:
         return jsonify({"status": "error", "message": "No se encontró un archivo adjunto."}), 404
