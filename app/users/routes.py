@@ -181,7 +181,7 @@ def edit_user(user_id):
 
     # Bloquear edición entre pares Super Admin
     target_is_super_admin = any(ra.role.name == 'super_admin' for ra in user.roles_assoc if ra.role)
-    if target_is_super_admin and user.id != current_user.id:
+    if user_role == 'super_admin' and target_is_super_admin and user.id != current_user.id:
         flash('No está permitido editar los datos de otro Super Administrador.', 'warning')
         return redirect(url_for('users.view_user', user_id=user.id))
 
