@@ -4635,7 +4635,8 @@ def complete_training_request(request_id: int, admin_user) -> tuple:
             description=f"Culminación formal y archivado histórico de la solicitud {req.request_code} (STAT-007)",
             target_table='sages.requests',
             record_id=req.id,
-            status=AuditStatus.COMPLETADO.value
+            status=AuditStatus.COMPLETADO.value,
+            session_instance=db.session
         )
 
         # 10. Resolución de datos para correo ANTES del commit
@@ -4964,7 +4965,8 @@ def attach_request_evidence(request_id: int, file_obj, user) -> tuple:
             description=f"Carga de evidencia en solicitud {req.request_code}: {new_evidence.file_name} ({new_evidence.format})",
             target_table='sages.request_evidences',
             record_id=new_evidence.id,
-            status=AuditStatus.COMPLETADO.value
+            status=AuditStatus.COMPLETADO.value,
+            session_instance=db.session
         )
 
         req._skip_auto_audit = True
@@ -5114,7 +5116,8 @@ def delete_request_evidence(evidence_id: int, user) -> tuple:
             description=f"Eliminación de evidencia en solicitud {req.request_code}: {evidence_file_name}",
             target_table='sages.request_evidences',
             record_id=evidence_id,
-            status=AuditStatus.COMPLETADO.value
+            status=AuditStatus.COMPLETADO.value,
+            session_instance=db.session
         )
 
         req._skip_auto_audit = True
