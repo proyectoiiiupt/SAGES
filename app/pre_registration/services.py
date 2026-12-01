@@ -115,6 +115,53 @@ def is_institution_active(institution) -> bool:
     return getattr(institution.status, 'status_code', None) == ACTIVE_STATUS_CODE
 
 
+def validate_educational_levels(inst_type_code: str, raw_levels) -> tuple[bool, list[str], str | None]:
+    """
+    Valida y normaliza los niveles educativos enviados para un tipo de institución.
+
+    Reglas:
+      - Debe ser una lista de códigos string (None se interpreta como lista vacía).
+      - Cada código debe pertenecer a ALLOWED_EDUCATIONAL_LEVELS[inst_type_code].
+      - Para INST-005 (sin niveles formales), solo se admite lista vacía.
+      - Para INST-002 (nivel auto-asignado), si viene vacía se asigna ['EDUL-005'].
+      - Para el resto de tipos, debe contener al menos un nivel educativo válido.
+    """
+    code = (inst_type_code or '').strip().upper()
+    if code not in ALLOWED_EDUCATIONAL_LEVELS:
+        return False, [], 'El tipo de institución seleccionado no es válido.'
+
+    allowed_codes = ALLOWED_EDUCATIONAL_LEVELS[code]
+
+    if raw_levels is None:
+        raw_levels = []
+
+    if not isinstance(raw_levels, list):
+        return False, [], 'El formato de los niveles educativos no es válido.'
+
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for item in raw_levels:
+        if not isinstance(item, str) or not item.strip():
+            return False, [], 'Uno o más niveles educativos seleccionados no son válidos.'
+        clean_level = item.strip().upper()
+        if clean_level not in allowed_codes:
+            return False, [], 'Uno o más niveles educativos no corresponden al tipo de institución seleccionado.'
+        if clean_level not in seen:
+            seen.add(clean_level)
+            normalized.append(clean_level)
+
+    if code == 'INST-005':
+        return True, [], None
+
+    if code == 'INST-002' and not normalized:
+        return True, sorted(allowed_codes), None
+
+    if not normalized:
+        return False, [], 'Debe seleccionar al menos un nivel educativo válido para el tipo de institución seleccionado.'
+
+    return True, normalized, None
+
+
 def can_person_reapply(person) -> bool:
     """
     Determina si una persona existente puede volver a postularse por pre-registro.
@@ -618,22 +665,31 @@ def create_pre_registration(
 
         # Inserción de relación pivote (Niveles Educativos)
         inst_type = db.session.get(InstitutionType, inst_data['institution_type_id'])
-        if inst_type:
-            type_code     = inst_type.institution_type_code
-            allowed_codes = ALLOWED_EDUCATIONAL_LEVELS.get(type_code, set())
-            requested_levels  = inst_data.get('educational_levels', [])
-            valid_level_codes = [code for code in requested_levels if code in allowed_codes]
+        if not inst_type:
+            db.session.rollback()
+            return False, 'El tipo de institución seleccionado no es válido.', 400
 
-            if valid_level_codes:
-                db_levels = EducationalLevel.query.filter(
-                    EducationalLevel.level_code.in_(valid_level_codes)
-                ).all()
-                for level_obj in db_levels:
-                    inst_level = InstitutionLevel(
-                        institution_id       = institution.id,
-                        educational_level_id = level_obj.id
-                    )
-                    db.session.add(inst_level)
+        levels_ok, valid_level_codes, levels_err = validate_educational_levels(
+            inst_type.institution_type_code,
+            inst_data.get('educational_levels', []),
+        )
+        if not levels_ok:
+            db.session.rollback()
+            return False, levels_err, 400
+
+        if valid_level_codes:
+            db_levels = EducationalLevel.query.filter(
+                EducationalLevel.level_code.in_(valid_level_codes)
+            ).all()
+            if len(db_levels) != len(valid_level_codes):
+                db.session.rollback()
+                return False, 'Uno o más niveles educativos seleccionados no se encuentran disponibles en el catálogo.', 400
+            for level_obj in db_levels:
+                inst_level = InstitutionLevel(
+                    institution_id       = institution.id,
+                    educational_level_id = level_obj.id
+                )
+                db.session.add(inst_level)
 
         # Inserción física y lógica del comprobante
         evidence_path = _save_staff_evidence(

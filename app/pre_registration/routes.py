@@ -488,10 +488,13 @@ def complete_registration():
         if not inst_type_obj:
             return jsonify({'errors': ['El tipo de institución seleccionado no es válido.']}), 400
 
-        # Validar niveles educativos
-        educational_levels = inst_raw.get('educational_levels', [])
-        if inst_type_code not in ('INST-005', 'INST-002') and not educational_levels:
-            return jsonify({'errors': ['Debe seleccionar al menos un nivel educativo.']}), 400
+        # Validar niveles educativos contra la matriz permitida para el tipo de institución
+        levels_ok, valid_levels, levels_err = services.validate_educational_levels(
+            inst_type_code,
+            inst_raw.get('educational_levels', []),
+        )
+        if not levels_ok:
+            return jsonify({'errors': [levels_err]}), 400
 
         # Formatear nombre
         raw_name    = inst_form.institution_name.data.strip()
@@ -513,7 +516,7 @@ def complete_registration():
             'phone':                     (inst_form.phone.data or '').strip() or None,
             'parish_id':                 inst_form.parish_id.data,
             'address':                   inst_form.address.data.strip(),
-            'educational_levels':        inst_raw.get('educational_levels', []),
+            'educational_levels':        valid_levels,
         }
 
         person_data = {
