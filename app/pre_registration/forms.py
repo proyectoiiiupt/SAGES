@@ -25,7 +25,9 @@ MAX_PHONE_LEN     = 20
 MAX_ID_NUMBER_LEN = 20
 MAX_CODE_LEN      = 50
 
-_PHONE_RE  = re.compile(r'^\+?[\d\s\-]{7,20}$')
+_PHONE_RE  = re.compile(
+    r'^\+?(?:(?:\d{1,4}[\s\-]?)?\(\d{2,5}\)[\s\-]?\d(?:[\d\s\-]*\d)?|\d[\d\s\-]*\d)$'
+)
 _CEDULA_RE = re.compile(r'^[VEve]-\d{7,8}$')
 
 
@@ -48,7 +50,8 @@ def validate_venezuelan_phone(optional: bool = False):
             if optional:
                 return
             raise ValidationError(f'"{field.label.text}" es obligatorio.')
-        if not _PHONE_RE.match(value):
+        digits_count = sum(ch.isdigit() for ch in value)
+        if not _PHONE_RE.match(value) or not (7 <= digits_count <= 15):
             raise ValidationError(
                 f'"{field.label.text}" tiene un formato inválido '
                 '(Ej: (0414)-1234567).'
@@ -188,13 +191,18 @@ class EmailCheckForm(FlaskForm):
 
 class CedulaCheckForm(FlaskForm):
     """
-    Formulario para validar preliminarmente la longitud del número de cédula.
+    Formulario para validar preliminarmente la longitud y el formato numérico del número de cédula.
     """
     identification_number = StringField(
         'Número de Cédula',
+        filters=[lambda x: x.strip() if isinstance(x, str) else ''],
         validators=[
             DataRequired(message='La cédula es obligatoria.'),
-            Length(min=7, max=8, message='La cédula debe tener entre 7 y 8 caracteres.')
+            Length(min=7, max=8, message='La cédula debe tener entre 7 y 8 dígitos.'),
+            Regexp(
+                r'^[0-9]{7,8}\Z',
+                message='La cédula debe contener únicamente entre 7 y 8 dígitos numéricos.'
+            ),
         ]
     )
 
@@ -283,7 +291,6 @@ class InstitutionForm(FlaskForm):
     phone = StringField(
         'Teléfono Institucional',
         validators=[
-            Optional(),
             Length(max=MAX_PHONE_LEN,
                    message='El teléfono no puede exceder %(max)d caracteres.'),
             validate_venezuelan_phone(optional=True),
@@ -396,7 +403,6 @@ class PersonForm(FlaskForm):
     phone = StringField(
         'Teléfono Secundario',
         validators=[
-            Optional(),
             Length(max=MAX_PHONE_LEN,
                    message='El teléfono no puede exceder %(max)d caracteres.'),
             validate_venezuelan_phone(optional=True),
