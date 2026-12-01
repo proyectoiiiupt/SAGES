@@ -256,7 +256,7 @@ def get_audit_logs(limit=None):
             formatted_logs.append({
                 "id": r.id,
                 "date": dt_vzla.strftime("%d/%m/%Y %I:%M %p") if dt_vzla else "",
-                "user": getattr(r.user, 'full_name', 'No registrado') if r.user else "No registrado",
+                "user": (getattr(r.user, 'full_name', None) if r.user else None) or r.user_identifier or "No registrado",
                 "module": r.module,
                 "action": r.action_type,
                 "desc": r.description or "",

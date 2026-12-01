@@ -33,6 +33,15 @@ def _format_audit_status(raw_status: str, action_type: str) -> str:
     return _STATUS_DISPLAY_MAP.get(raw_status.strip().upper(), raw_status)
 
 
+def _resolve_log_user(log_entry) -> str:
+    """Devuelve el nombre del usuario asociado o user_identifier como respaldo."""
+    if log_entry.user:
+        full_name = getattr(log_entry.user, 'full_name', None)
+        if full_name:
+            return full_name
+    return log_entry.user_identifier or "No registrado"
+
+
 def _apply_audit_filters(query, fecha_desde, fecha_hasta, modulo, accion, usuario, estatus):
     """Aplica filtros compartidos para consulta paginada y exportación CSV."""
     start_utc, end_utc = caracas_date_range_to_utc(fecha_desde, fecha_hasta)
@@ -100,7 +109,7 @@ def index():
         logs_formateados.append({
             "id": r.id,
             "date": dt_vzla.strftime("%d/%m/%Y %I:%M %p") if dt_vzla else "",
-            "user": r.user.full_name if r.user else "No registrado",
+            "user": _resolve_log_user(r),
             "module": r.module,
             "action": r.action_type,
             "desc": r.description[:45] + "..." if r.description else "",
@@ -141,7 +150,11 @@ def get_log_details(log_id):
             "identifier": getattr(log.user, 'identifier', 'ID no disponible')
         }
     else:
-        user_data = {"full_name": "Usuario No Registrado", "role": "N/A", "identifier": "N/A"}
+        user_data = {
+            "full_name": log.user_identifier or "Usuario No Registrado",
+            "role": "Sistema" if log.user_identifier == "SISTEMA" else "N/A",
+            "identifier": log.user_identifier or "N/A"
+        }
 
     diff_list = []
     old_data = log.old_values or {}
@@ -220,7 +233,7 @@ def get_logs_filtered():
         logs_formateados.append({
             "id": r.id,
             "date": dt_vzla.strftime("%d/%m/%Y %I:%M %p") if dt_vzla else "",
-            "user": getattr(r.user, 'full_name', 'No registrado') if r.user else "No registrado",
+            "user": _resolve_log_user(r),
             "module": r.module,
             "action": r.action_type,
             "desc": r.description or "",
