@@ -690,6 +690,79 @@
     line-height: 1.5;
 }
 
+/* ── Flash alerts (mensajes de redirección del backend) ───── */
+.flash-messages-container {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    margin-bottom: 1.25rem;
+}
+
+.flash-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    border-radius: 15px;
+    padding: .9rem 1rem;
+    border: 1px solid rgba(59, 130, 246, 0.25);
+    background: rgba(59, 130, 246, 0.08);
+    color: #1e3a8a;
+}
+
+.flash-alert svg {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+}
+
+.flash-alert p {
+    margin: 0;
+    flex: 1;
+    font-size: .92rem;
+    line-height: 1.45;
+    font-weight: 500;
+}
+
+.flash-alert-danger {
+    background: rgba(239, 68, 68, 0.09);
+    border-color: rgba(239, 68, 68, 0.28);
+    color: #991b1b;
+}
+
+.flash-alert-warning {
+    background: rgba(245, 158, 11, 0.1);
+    border-color: rgba(245, 158, 11, 0.3);
+    color: #92400e;
+}
+
+.flash-alert-success {
+    background: rgba(16, 185, 129, 0.1);
+    border-color: rgba(16, 185, 129, 0.28);
+    color: #065f46;
+}
+
+.flash-alert-info {
+    background: rgba(31, 202, 176, 0.09);
+    border-color: rgba(31, 202, 176, 0.28);
+    color: #0f766e;
+}
+
+.flash-alert-close {
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 .2rem;
+    opacity: .7;
+}
+
+.flash-alert-close:hover {
+    opacity: 1;
+}
+
 /* ── Validation step (step 0) ─────────────────────────────── */
 .validation-step {
     text-align: center;

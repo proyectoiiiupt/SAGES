@@ -85,6 +85,25 @@
             <!-- Card Body -->
             <div class="registro-card-body">
 
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                <div class="flash-messages-container" aria-live="polite">
+                    {% for category, message in messages %}
+                    {% set alert_cat = category if category in ('danger', 'warning', 'success', 'info') else 'info' %}
+                    <div class="flash-alert flash-alert-{{ alert_cat }}" role="alert">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18.5h16.7a1 1 0 00.86-1.64l-7.5-13a1 1 0 00-1.72 0z" />
+                        </svg>
+                        <p>{{ message }}</p>
+                        <button type="button" class="flash-alert-close" aria-label="Cerrar alerta"
+                            onclick="this.parentElement.remove()">&times;</button>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% endwith %}
+
                 <!-- ── Stepper ──────────────────────────────── -->
                 <nav class="stepper" aria-label="Pasos del registro">
                     <div class="stepper-step step-active" id="stepper-0">
@@ -634,24 +653,6 @@
         &copy; {{ current_year }} Corporación Eléctrica Nacional &mdash; Todos los derechos reservados.
     </footer>
 
-    <!-- SweetAlert2 local (no CDN) -->
-    <script src="{{ url_for('static', filename='JS/sweetalert2.all.min.js') }}"></script>
-
-    <!-- Inyectando catálogos estáticos desde el backend para evitar peticiones AJAX -->
-    <script>
-        const CATALOGS = {{ catalogs | tojson }};
-    </script>
-    
-    <!-- Datos del delegado pasados por Flask -->
-    <script>
-        window.DELEGATED_PAYLOAD = {% if delegated_payload is defined and delegated_payload %}{{ delegated_payload | tojson | safe }}{% else %}null{% endif %};
-    </script>
-
-    <!-- Main Logic -->
-    <script src="{{ url_for('static', filename='JS/pre_registration.js') }}"></script>
-
-</body>
-
 <!-- ============================================================
      MODAL: Subida de Comprobante
 ============================================================ -->
@@ -857,6 +858,22 @@
 
     </div>
 </div>
+
+    <!-- SweetAlert2 local (no CDN) -->
+    <script src="{{ url_for('static', filename='JS/sweetalert2.all.min.js') }}"></script>
+
+    <!-- Inyectando catálogos estáticos desde el backend para evitar peticiones AJAX -->
+    <script>
+        const CATALOGS = {{ catalogs | tojson }};
+    </script>
+
+    <!-- Datos del delegado pasados por Flask -->
+    <script>
+        window.DELEGATED_PAYLOAD = {% if delegated_payload is defined and delegated_payload %}{{ delegated_payload | tojson | safe }}{% else %}null{% endif %};
+    </script>
+
+    <!-- Main Logic -->
+    <script src="{{ url_for('static', filename='JS/pre_registration.js') }}"></script>
 
 </body>
 
