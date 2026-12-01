@@ -18,6 +18,7 @@ from app.models.place_model import Place
 from sqlalchemy.orm import joinedload
 from sqlalchemy import func, case
 from app.utils.timezone import to_caracas_time
+from app.binnacle.types import format_audit_status
 
 
 def get_user_state_info(user):
@@ -248,11 +249,6 @@ def get_audit_logs(limit=None):
         formatted_logs = []
         for r in rows:
             dt_vzla = to_caracas_time(r.created_at)
-            status_label = (
-                "Fallido"
-                if "FALLIDO" in (r.action_type or "").upper()
-                else (r.status or "Completado")
-            )
             formatted_logs.append({
                 "id": r.id,
                 "date": dt_vzla.strftime("%d/%m/%Y %I:%M %p") if dt_vzla else "",
@@ -260,7 +256,7 @@ def get_audit_logs(limit=None):
                 "module": r.module,
                 "action": r.action_type,
                 "desc": r.description or "",
-                "status": status_label,
+                "status": format_audit_status(r.status, r.action_type),
             })
         return formatted_logs
     except Exception as e:

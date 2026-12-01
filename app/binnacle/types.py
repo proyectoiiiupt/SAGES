@@ -99,6 +99,27 @@ class AuditStatus(str, Enum):
     RECHAZADO = 'RECHAZADO'
 
 
+STATUS_DISPLAY_MAP = {
+    'EXITOSO': 'Completado',
+    'COMPLETADO': 'Completado',
+    'MODIFICADO': 'Modificado',
+    'RECIBIDO': 'Recibido',
+    'EN_PROCESO': 'En Proceso',
+    'EN PROCESO': 'En Proceso',
+    'RECHAZADO': 'Rechazado',
+    'FALLIDO': 'Fallido',
+}
+
+
+def format_audit_status(raw_status: str, action_type: str) -> str:
+    """Normaliza el estatus almacenado en bitácora a etiqueta legible para los badges."""
+    if "FALLIDO" in (action_type or "").upper():
+        return "Fallido"
+    if not raw_status:
+        return "Completado"
+    return STATUS_DISPLAY_MAP.get(raw_status.strip().upper(), raw_status)
+
+
 MODULE_ACTIONS_MAP = {
     AuditModule.AUTH.value: [
         AuditAction.LOGIN_EXITOSO.value,

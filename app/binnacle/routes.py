@@ -8,30 +8,10 @@ from app.decorators import role_required, check_permissions
 from app.models.binnacle_model import Binnacle 
 from app.models.person_model import Person
 from app.models.user_model import User
-from app.binnacle.types import AuditModule, AuditAction, MODULE_ACTIONS_MAP
+from app.binnacle.types import AuditModule, AuditAction, MODULE_ACTIONS_MAP, format_audit_status
 from app.utils.timezone import to_caracas_time, caracas_date_range_to_utc, get_caracas_today
 
 binnacle_bp = Blueprint('binnacle', __name__, url_prefix='/binnacle')
-
-_STATUS_DISPLAY_MAP = {
-    'EXITOSO': 'Completado',
-    'COMPLETADO': 'Completado',
-    'MODIFICADO': 'Modificado',
-    'RECIBIDO': 'Recibido',
-    'EN_PROCESO': 'En Proceso',
-    'EN PROCESO': 'En Proceso',
-    'RECHAZADO': 'Rechazado',
-    'FALLIDO': 'Fallido',
-}
-
-
-def _format_audit_status(raw_status: str, action_type: str) -> str:
-    """Normaliza el estatus almacenado en bitácora a etiqueta legible para los badges."""
-    if "FALLIDO" in (action_type or "").upper():
-        return "Fallido"
-    if not raw_status:
-        return "Completado"
-    return _STATUS_DISPLAY_MAP.get(raw_status.strip().upper(), raw_status)
 
 
 def _resolve_log_user(log_entry) -> str:
@@ -120,7 +100,7 @@ def index():
             "module": r.module,
             "action": r.action_type,
             "desc": r.description[:45] + "..." if r.description else "",
-            "status": "Fallido" if "FALLIDO" in (r.action_type or "").upper() else "Completado"
+            "status": format_audit_status(r.status, r.action_type)
         })
         
     audit_modules = [m.value for m in AuditModule if m != AuditModule.SERVICES]
@@ -177,7 +157,7 @@ def get_log_details(log_id):
                 "new_value": new_val
             })
 
-    status_asignado = "Fallido" if "FALLIDO" in log.action_type.upper() else "Modificado" if diff_list else "Completado"
+    status_asignado = format_audit_status(log.status, log.action_type)
 
     response_data = {
         "id": log.id,
@@ -245,7 +225,7 @@ def get_logs_filtered():
             "module": r.module,
             "action": r.action_type,
             "desc": r.description or "",
-            "status": _format_audit_status(r.status, r.action_type),
+            "status": format_audit_status(r.status, r.action_type),
         })
         
     return jsonify({
