@@ -384,7 +384,7 @@ def complete_registration():
 
     if is_delegated:
         # ── RUTA C: Unirse a una institución mediante invitación delegada ──
-        invitation_token = payload.get('invitation_token', '')
+        invitation_token = payload.get('invitation_token') or ''
         from app.utils.invitation_utils import read_invitation_token
         token_payload = read_invitation_token(invitation_token)
         
@@ -413,11 +413,10 @@ def complete_registration():
             'position_id':           person_form.position_id.data,
         }
 
-        # Validaciones de seguridad (que no hayan alterado el JS para cambiar email o cédula)
-        if person_data['email'] != token_payload['email']:
-            return jsonify({'errors': ['El correo no coincide con la invitación.']}), 400
-        if person_data['identification_number'] != token_payload['identification_number']:
-            return jsonify({'errors': ['La cédula no coincide con la invitación.']}), 400
+        # Validaciones de seguridad (evitar alteración de correo, cédula o cargo respecto al token)
+        match_ok, match_err = services.validate_delegated_payload_match(token_payload, person_data)
+        if not match_ok:
+            return jsonify({'errors': [match_err]}), 400
 
         ok, message, status_code = services.join_delegated_institution(
             token_payload=token_payload,

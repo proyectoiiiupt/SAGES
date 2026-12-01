@@ -162,6 +162,41 @@ def validate_educational_levels(inst_type_code: str, raw_levels) -> tuple[bool, 
     return True, normalized, None
 
 
+def validate_delegated_payload_match(token_payload: dict, person_data: dict) -> tuple[bool, str | None]:
+    """
+    Verifica que correo, cédula y cargo del solicitante coincidan estrictamente
+    con los datos firmados en el token de invitación delegada.
+    """
+    if not isinstance(token_payload, dict):
+        return False, 'El token de invitación es inválido o ha expirado.'
+
+    token_email = (token_payload.get('email') or '').strip().lower()
+    person_email = (person_data.get('email') or '').strip().lower()
+    if not token_email or person_email != token_email:
+        return False, 'El correo no coincide con la invitación.'
+
+    token_cedula = str(token_payload.get('identification_number') or '').strip()
+    person_cedula = str(person_data.get('identification_number') or '').strip()
+    if not token_cedula or person_cedula != token_cedula:
+        return False, 'La cédula no coincide con la invitación.'
+
+    raw_token_pos = token_payload.get('position_id')
+    raw_person_pos = person_data.get('position_id')
+    if isinstance(raw_token_pos, bool) or isinstance(raw_person_pos, bool):
+        return False, 'El cargo seleccionado no coincide con la invitación.'
+
+    try:
+        token_position_id = int(raw_token_pos)
+        person_position_id = int(raw_person_pos)
+    except (TypeError, ValueError):
+        return False, 'El cargo seleccionado no coincide con la invitación.'
+
+    if person_position_id != token_position_id:
+        return False, 'El cargo seleccionado no coincide con la invitación.'
+
+    return True, None
+
+
 def can_person_reapply(person) -> bool:
     """
     Determina si una persona existente puede volver a postularse por pre-registro.
@@ -947,6 +982,10 @@ def join_delegated_institution(
 
     evidence_path = None
     try:
+        match_ok, match_err = validate_delegated_payload_match(token_payload, person_data)
+        if not match_ok:
+            return False, match_err, 400
+
         institution_id = token_payload.get('institution_id')
         institution = db.session.get(Institution, institution_id) if institution_id else None
         if not institution:
