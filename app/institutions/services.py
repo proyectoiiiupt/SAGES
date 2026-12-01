@@ -354,6 +354,7 @@ def toggle_institution_status(institution_id):
     solo lectura. Se bloquea la creación de solicitudes mediante @institution_active_required.
     Se envía 1 solo correo al representante/director de la institución.
     No permite inactivar si la institución tiene solicitudes de formación pendientes (STAT-003, STAT-004), planificadas (STAT-005) o en proceso (STAT-006).
+    Solo permite alternar instituciones cuyo estatus actual sea Activo (STAT-001) o Inactivo (STAT-002).
     """
     try:
         institution = db.session.get(Institution, institution_id)
@@ -365,6 +366,9 @@ def toggle_institution_status(institution_id):
 
         if not active_status or not inactive_status:
             return None, 'Estados no configurados correctamente', 0
+
+        if institution.status_id not in (active_status.id, inactive_status.id):
+            return None, 'No se puede cambiar el estatus de una institución que no está en estado Activo o Inactivo.', 0
 
         old_status_id = institution.status_id
         old_status_name = 'Activo' if institution.status_id == active_status.id else 'Inactivo'
@@ -393,7 +397,7 @@ def toggle_institution_status(institution_id):
 
             institution.status_id = inactive_status.id
             new_status = 'Inactivo'
-        else:
+        elif institution.status_id == inactive_status.id:
             institution.status_id = active_status.id
             new_status = 'Activo'
 
