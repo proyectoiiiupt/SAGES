@@ -630,7 +630,11 @@ def invite_institution_collaborator(institution_id):
     if not any(staff.institution_id == institution_id for staff in staff_members):
         abort(403)
 
-    positions = Position.query.order_by(Position.name).all()
+    # Cargos institucionales / escolares (POS-001 a POS-005)
+    school_position_codes = ['POS-001', 'POS-002', 'POS-003', 'POS-004', 'POS-005']
+    positions = Position.query.filter(
+        Position.position_code.in_(school_position_codes)
+    ).order_by(Position.name).all()
     form = InstitutionInvitationForm(positions=positions)
 
     if request.method == 'POST':
