@@ -342,8 +342,16 @@ class UserService:
                 parish_ids = [p.id for p in Parish.query.filter(Parish.municipality_id.in_(all_m_ids)).all()] if all_m_ids else []
 
             if parish_ids:
-                inst_subquery = InstitutionalStaff.query.with_entities(InstitutionalStaff.person_id).join(Institution).filter(Institution.parish_id.in_(parish_ids))
-                comp_subquery = CompanyStaff.query.with_entities(CompanyStaff.person_id).join(Place).filter(Place.parish_id.in_(parish_ids))
+                inst_subquery = (
+                    db.select(InstitutionalStaff.person_id)
+                    .join(Institution, InstitutionalStaff.institution_id == Institution.id)
+                    .where(Institution.parish_id.in_(parish_ids))
+                )
+                comp_subquery = (
+                    db.select(CompanyStaff.person_id)
+                    .join(Place, CompanyStaff.place_id == Place.id)
+                    .where(Place.parish_id.in_(parish_ids))
+                )
 
                 query = query.filter(or_(
                     User.person_id.in_(inst_subquery),
