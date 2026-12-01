@@ -38,6 +38,9 @@ ACTIVE_STATUS_CODE  = 'STAT-001'
 # Lista blanca estricta de tipos de comprobante admitidos en pre-registro
 ALLOWED_DOCUMENT_TYPES = frozenset({'constancia', 'credencial', 'carnet'})
 
+# Cargos institucionales/escolares permitidos en pre-registro público (excluye cargos corporativos CORPOELEC)
+ALLOWED_SCHOOL_POSITION_CODES = frozenset({'POS-001', 'POS-002', 'POS-003', 'POS-004', 'POS-005'})
+
 # Matriz de reglas de negocio: niveles educativos permitidos por tipo de institución
 ALLOWED_EDUCATIONAL_LEVELS = {
     'INST-001': {'EDUL-005', 'EDUL-006'},
@@ -432,15 +435,32 @@ def get_parishes_by_municipality(municipality_code: str) -> list[dict]:
     return [{'id': r.id, 'name': r.name} for r in rows]
 
 
+def is_school_position_id(position_id: int) -> bool:
+    """
+    Verifica si el ID de cargo corresponde a un cargo institucional/escolar permitido (POS-001 a POS-005).
+    """
+    if not position_id or isinstance(position_id, bool):
+        return False
+    from app.models.position_model import Position
+    pos = db.session.get(Position, position_id)
+    return bool(pos and pos.position_code in ALLOWED_SCHOOL_POSITION_CODES)
+
+
 def get_positions() -> list[dict]:
     """
-    Obtiene la lista de cargos de representantes ordenados por nombre.
+    Obtiene la lista de cargos institucionales/escolares (POS-001 a POS-005)
+    ordenados por nombre, excluyendo cargos corporativos internos de CORPOELEC.
 
     Returns:
         list[dict]: Lista de diccionarios con 'id' y 'name'.
     """
     from app.models.position_model import Position
-    rows = Position.query.order_by(Position.name).all()
+    rows = (
+        Position.query
+        .filter(Position.position_code.in_(ALLOWED_SCHOOL_POSITION_CODES))
+        .order_by(Position.name)
+        .all()
+    )
     return [{'id': r.id, 'name': r.name} for r in rows]
 
 

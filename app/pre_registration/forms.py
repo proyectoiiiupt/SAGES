@@ -127,6 +127,20 @@ def validate_fk_exists(model_name: str, field_name: str = 'id'):
     return _validator
 
 
+def validate_school_position():
+    """
+    Verifica que el cargo seleccionado pertenezca a los cargos institucionales/escolares
+    permitidos en pre-registro (POS-001 a POS-005), bloqueando cargos internos de CORPOELEC.
+    """
+    def _validator(form, field):
+        if not field.data:
+            return
+        from app.pre_registration.services import is_school_position_id
+        if not is_school_position_id(field.data):
+            raise ValidationError('El cargo seleccionado no está disponible para el registro institucional.')
+    return _validator
+
+
 class PlantelCodeForm(FlaskForm):
     """
     Formulario para validar la estructura del código de plantel institucional.
@@ -393,7 +407,8 @@ class PersonForm(FlaskForm):
         'Cargo',
         validators=[
             DataRequired(message='Seleccione su cargo.'),
-            validate_fk_exists('Position')
+            validate_fk_exists('Position'),
+            validate_school_position(),
         ]
     )
 
