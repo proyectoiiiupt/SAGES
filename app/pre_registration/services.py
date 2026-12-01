@@ -268,11 +268,6 @@ def is_identification_available(identification_number: str) -> bool:
         bool: True si no existe en BD o si es elegible para re-postulación, False en caso contrario.
     """
     from app.models.person_model import Person
-    try:
-        from app.users.services import purge_expired_pending_users
-        purge_expired_pending_users()
-    except Exception:
-        pass
     person = Person.query.filter_by(identification_number=identification_number).first()
     if not person:
         return True
@@ -293,11 +288,6 @@ def is_email_available(email: str, identification_number: str = None) -> bool:
         bool: True si no existe en BD o si pertenece al postulante elegible para re-postularse.
     """
     from app.models.person_model import Person
-    try:
-        from app.users.services import purge_expired_pending_users
-        purge_expired_pending_users()
-    except Exception:
-        pass
     person = Person.query.filter_by(email=email.lower()).first()
     if not person:
         return True
@@ -527,6 +517,7 @@ def _create_person_and_staff(person_data: dict, institution_id: int, pending_sta
 
     person = Person.query.filter_by(identification_number=person_data['identification_number']).first()
     if person and can_person_reapply(person):
+        person._skip_auto_audit      = True
         person.identification_type   = person_data['identification_type']
         person.first_name            = person_data['first_name']
         person.second_name           = person_data.get('second_name') or None
@@ -548,15 +539,17 @@ def _create_person_and_staff(person_data: dict, institution_id: int, pending_sta
             mobile                = person_data['mobile'],
             phone                 = person_data.get('phone') or None,
         )
+        person._skip_auto_audit = True
         db.session.add(person)
     db.session.flush()  # Obtiene el PK person.id generado
 
     staff = InstitutionalStaff.query.filter_by(person_id=person.id).order_by(InstitutionalStaff.id.desc()).first()
     if staff and (getattr(staff.status, 'status_code', None) in ('STAT-008', 'STAT-010') or getattr(staff, 'status_id', None) in (8, 10)):
-        staff.institution_id = institution_id
-        staff.position_id    = person_data['position_id']
-        staff.status_id      = pending_status_id
-        staff.updated_at     = datetime.now(timezone.utc)
+        staff._skip_auto_audit = True
+        staff.institution_id   = institution_id
+        staff.position_id      = person_data['position_id']
+        staff.status_id        = pending_status_id
+        staff.updated_at       = datetime.now(timezone.utc)
     else:
         staff = InstitutionalStaff(
             person_id      = person.id,
@@ -564,10 +557,12 @@ def _create_person_and_staff(person_data: dict, institution_id: int, pending_sta
             position_id    = person_data['position_id'],
             status_id      = pending_status_id,
         )
+        staff._skip_auto_audit = True
         db.session.add(staff)
 
     user = getattr(person, 'user', None)
     if user and (getattr(user.status, 'status_code', None) == 'STAT-008' or getattr(user, 'status_id', None) == 8):
+        user._skip_auto_audit = True
         user.status_id = pending_status_id
 
     db.session.flush()  # Obtiene el PK staff.id generado
@@ -727,6 +722,7 @@ def create_pre_registration(
         existing_inst = Institution.query.filter_by(plantel_code=inst_data['plantel_code']).first()
         if existing_inst and (getattr(existing_inst.status, 'status_code', None) == 'STAT-008' or getattr(existing_inst, 'status_id', None) == 8):
             institution = existing_inst
+            institution._skip_auto_audit          = True
             institution.institution_type_id       = inst_data['institution_type_id']
             institution.institution_name          = inst_data['institution_name']
             institution.institution_scope_id      = inst_data['institution_scope_id']
@@ -749,6 +745,7 @@ def create_pre_registration(
                 phone                     = inst_data.get('phone') or None,
                 status_id                 = pending_status.id,
             )
+            institution._skip_auto_audit = True
             db.session.add(institution)
         db.session.flush()
 
