@@ -50,8 +50,12 @@ def before_flush_listener(session, flush_context, instances):
     if session.info.get('skip_auto_audit'):
         return
 
+    new_instances = list(session.new)
+    dirty_instances = list(session.dirty)
+    deleted_instances = list(session.deleted)
+
     # Iterar sobre las inserciones nuevas
-    for instance in session.new:
+    for instance in new_instances:
         if isinstance(instance, AuditableMixin) and not getattr(instance, '_skip_auto_audit', False):
             # En inserts, todo es new_values
             new_vals = {
@@ -82,7 +86,7 @@ def before_flush_listener(session, flush_context, instances):
             )
 
     # Iterar sobre las actualizaciones
-    for instance in session.dirty:
+    for instance in dirty_instances:
         if isinstance(instance, AuditableMixin) and not getattr(instance, '_skip_auto_audit', False):
             old_vals, new_vals = extract_entity_delta(instance)
 
@@ -107,7 +111,7 @@ def before_flush_listener(session, flush_context, instances):
             )
 
     # Iterar sobre las eliminaciones
-    for instance in session.deleted:
+    for instance in deleted_instances:
         if isinstance(instance, AuditableMixin) and not getattr(instance, '_skip_auto_audit', False):
             old_vals = {
                 c.key: getattr(instance, c.key)
