@@ -81,12 +81,12 @@
         <a href="{{ notif.redirect_url }}" class="btn-alert-action history-action-link" data-notif-id="{{ notif.id }}">
             {{ notif.action_text or 'Acción Requerida' }}
         </a>
-        {% else %}
-        <button class="btn-alert-action history-mark-read" data-notif-id="{{ notif.id }}" {% if notif.is_read %}disabled style="opacity: 0.5;"{% endif %}>
+        {% endif %}
+        <button class="btn-secondary-action history-mark-read" data-notif-id="{{ notif.id }}" {% if notif.is_read %}disabled{% endif %}>
             {{ 'Leído' if notif.is_read else 'Marcar como leído' }}
         </button>
-        {% endif %}
         
+        {% if notif.event_code in ['REQ_DELAY_CRITICAL', 'REQ_SLA_DEMAND'] %}
         <div class="alert-action-warning">
             <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" width="16" height="16">
                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
@@ -95,6 +95,7 @@
             </svg>
             <small>Acción obligatoria.</small>
         </div>
+        {% endif %}
     </div>
 </div>
 {% endmacro %}

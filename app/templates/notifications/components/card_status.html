@@ -21,11 +21,10 @@
         <a href="{{ notif.redirect_url }}" class="btn-primary-action history-action-link" data-notif-id="{{ notif.id }}">
             {{ notif.action_text or 'Ver detalles' }}
         </a>
-        {% else %}
+        {% endif %}
         <button class="btn-secondary-action history-mark-read" data-notif-id="{{ notif.id }}" {% if notif.is_read %}disabled{% endif %}>
             {{ 'Leído' if notif.is_read else 'Marcar como leído' }}
         </button>
-        {% endif %}
     </div>
 </div>
 {% endmacro %}
