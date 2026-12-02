@@ -290,7 +290,7 @@
                 </div>
                 <div class="kpi-info">
                     <span class="kpi-label">Solicitudes Pendientes</span>
-                    <span class="kpi-sublabel">En cola de atención</span>
+                    <span class="kpi-sublabel" title="En cola de atención ({{ metrics.pending_requests | default(0) }}), Planificadas ({{ metrics.planned_requests | default(0) }}), En proceso ({{ metrics.in_process_requests | default(0) }})">En cola · {{ metrics.planned_requests | default(0) }} planif. · {{ metrics.in_process_requests | default(0) }} en proceso</span>
                 </div>
             </div>
             <div class="kpi-value counter-value" data-target="{{ metrics.pending_requests }}">{{ metrics.pending_requests }}</div>

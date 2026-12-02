@@ -57,38 +57,22 @@ def get_user_state_info(user):
         return None
 
 
-def get_dashboard_indicators(user):
+def get_dashboard_indicators(user=None):
     """
-    Calcula los indicadores métricos automatizados del Dashboard según la jurisdicción del usuario:
+    Calcula los indicadores métricos nacionales del Panel Administrativo (exclusivo super_admin):
     - Total de Solicitudes
     - Usuarios Activos
     - Tasa de Resolución (% completadas / total)
-    - Solicitudes Pendientes
-    - Solicitudes Atendidas / Completadas
-    - Desglose por jurisdicción (atendidas y pendientes)
+    - Solicitudes Pendientes (Nuevas + Pendientes)
+    - Solicitudes Atendidas / Completadas, Planificadas y En Proceso
     """
-    # 1. Determinar el rol y la jurisdicción
-    is_super_admin = False
-    if user and user.roles_assoc:
-        for role_assoc in user.roles_assoc:
-            if role_assoc.role and role_assoc.role.name == 'super_admin':
-                is_super_admin = True
-                break
-
-    user_state_info = None
-    if not is_super_admin:
-        user_state_info = get_user_state_info(user)
-
-    state_id = user_state_info['state_id'] if user_state_info else None
-    jurisdiction_label = "Nacional (Todos los Estados)" if is_super_admin else (
-        f"Estado {user_state_info['state_name']}" if user_state_info else "Jurisdicción Asignada"
-    )
+    jurisdiction_label = "Nacional (Todos los Estados)"
 
     try:
-        # 2. Agregación SQL directa de solicitudes (evita cargar toda la tabla en RAM)
+        # 1. Agregación SQL directa de solicitudes (evita cargar toda la tabla en RAM)
         # STAT-007: Completado (Atendida) | STAT-003/STAT-004: Nuevas y Pendientes
         # STAT-006: En proceso | STAT-005: Planificada
-        agg_query = db.session.query(
+        agg_row = db.session.query(
             func.count(Request.id).label('total_requests'),
             func.count(case((Status.status_code == 'STAT-007', Request.id))).label('completed_count'),
             func.count(case((Status.status_code.in_(['STAT-003', 'STAT-004']), Request.id))).label('pending_count'),
@@ -100,12 +84,9 @@ def get_dashboard_indicators(user):
          .join(InstitutionalStaff.institution)\
          .join(Institution.parish)\
          .join(Parish.municipality)\
-         .join(Municipality.state)
+         .join(Municipality.state)\
+         .first()
 
-        if state_id:
-            agg_query = agg_query.filter(State.id == state_id)
-
-        agg_row = agg_query.first()
         total_requests = int(agg_row.total_requests or 0) if agg_row else 0
         completed_count = int(agg_row.completed_count or 0) if agg_row else 0
         total_pending = int(agg_row.pending_count or 0) if agg_row else 0
@@ -113,47 +94,13 @@ def get_dashboard_indicators(user):
         planned_count = int(agg_row.planned_count or 0) if agg_row else 0
 
         # Tasa de Resolución (Completadas / Total)
-        if total_requests > 0:
-            resolution_rate = round((completed_count / total_requests) * 100)
-        else:
-            resolution_rate = 0
-
-        # Solicitudes atendidas totales (completadas)
+        resolution_rate = round((completed_count / total_requests) * 100) if total_requests > 0 else 0
         attended_requests = completed_count
 
-        # 3. Usuarios Activos (STAT-001)
+        # 2. Usuarios Activos nacionales (STAT-001)
         active_status = Status.query.filter_by(status_code='STAT-001').first()
         active_status_id = active_status.id if active_status else 1
-
-        if is_super_admin or not state_id:
-            active_users_count = User.query.filter_by(status_id=active_status_id).count()
-        else:
-            # Usuarios institucionales activos en el estado
-            inst_users = db.session.query(User.id)\
-                .join(User.person)\
-                .join(Person.institutional_staff)\
-                .join(InstitutionalStaff.institution)\
-                .join(Institution.parish)\
-                .join(Parish.municipality)\
-                .filter(User.status_id == active_status_id)\
-                .filter(Municipality.state_id == state_id)
-            
-            # Usuarios de empresa activos en el estado
-            comp_users = db.session.query(User.id)\
-                .join(User.person)\
-                .join(Person.company_staff)\
-                .join(CompanyStaff.place)\
-                .join(Place.parish)\
-                .join(Parish.municipality)\
-                .filter(User.status_id == active_status_id)\
-                .filter(Municipality.state_id == state_id)
-
-            combined_users = inst_users.union(comp_users)
-            active_users_count = combined_users.count()
-
-            # Si no hay usuarios específicos mapeados por localidad, mostrar los usuarios activos del sistema
-            if active_users_count == 0:
-                active_users_count = User.query.filter_by(status_id=active_status_id).count()
+        active_users_count = User.query.filter_by(status_id=active_status_id).count()
 
         return {
             'total_requests': total_requests,
@@ -164,12 +111,12 @@ def get_dashboard_indicators(user):
             'in_process_requests': in_process_count,
             'planned_requests': planned_count,
             'jurisdiction_label': jurisdiction_label,
-            'is_super_admin': is_super_admin,
-            'user_state': user_state_info,
+            'is_super_admin': True,
+            'user_state': None,
             'jurisdiction_summary': []
         }
 
-    except Exception as e:
+    except Exception:
         current_app.logger.error("Error al calcular indicadores del dashboard", exc_info=True)
         # Valores por defecto seguros ante cualquier excepción
         return {
@@ -181,8 +128,8 @@ def get_dashboard_indicators(user):
             'in_process_requests': 0,
             'planned_requests': 0,
             'jurisdiction_label': jurisdiction_label,
-            'is_super_admin': is_super_admin,
-            'user_state': user_state_info,
+            'is_super_admin': True,
+            'user_state': None,
             'jurisdiction_summary': []
         }
 
@@ -386,7 +333,7 @@ def get_state_demand_details(state_id: int):
          .join(Institution.parish)\
          .join(Parish.municipality)\
          .filter(Municipality.state_id == state_id)\
-         .order_by(Request.id.desc())\
+         .order_by(Request.created_at.desc(), Request.id.desc())\
          .limit(5).all()
         
         return {
