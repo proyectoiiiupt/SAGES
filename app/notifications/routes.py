@@ -3,6 +3,7 @@ from flask_login import login_required, current_user
 from app.extensions import db, limiter
 from app.models.notification_model import Notification
 from app.notifications import notifications_bp
+from app.auth.routes import is_safe_url
 from datetime import datetime, timezone
 
 @notifications_bp.route('/api/unread-count', methods=['GET'])
@@ -74,12 +75,15 @@ def history():
     page = request.args.get('page', 1, type=int)
     filter_type = request.args.get('filter', 'all')
     
-    # Store the actual referrer if it's outside the notifications module
+    # Store the actual referrer if it's outside the notifications module and is same-origin
     ref = request.referrer
-    if ref and '/notifications/history' not in ref:
+    if ref and '/notifications/history' not in ref and is_safe_url(ref):
         session['notif_return_url'] = ref
-        
+
     back_url = session.get('notif_return_url')
+    if back_url and not is_safe_url(back_url):
+        session.pop('notif_return_url', None)
+        back_url = None
     
     query = Notification.query.filter_by(user_id=current_user.id)
     
