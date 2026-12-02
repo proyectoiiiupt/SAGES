@@ -31,6 +31,7 @@ from app.models.state_model import State
 from app.models.place_model import Place
 from app.notifications.services import NotificationService
 from app.notifications.enums import NotificationEvent, NotificationType
+from app.utils.roles import get_role_display_name
 
 # ---------------------------------------------------------------------------
 # Helpers Privados
@@ -42,20 +43,6 @@ def _get_actor_name(user) -> str:
         p = user.person
         return f"{p.first_name or ''} {p.last_name or ''}".strip() or getattr(user, 'user_name', 'Administrador')
     return getattr(user, 'user_name', 'Administrador')
-
-
-_ROLE_LABELS = {
-    'super_admin': 'Super Administrador',
-    'state_admin': 'Administrador Estadal',
-    'applicant': 'Solicitante',
-}
-
-
-def _get_role_label(role_name: str) -> str:
-    """Convierte la clave interna de rol en BD a una etiqueta legible."""
-    if not role_name:
-        return 'Rol'
-    return _ROLE_LABELS.get(role_name.lower(), role_name)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -560,7 +547,7 @@ def update_role_permissions_endpoint(role_id):
                     summary_parts.append(f"-{removed_count} revocados")
                 changes_summary = ", ".join(summary_parts)
 
-                role_label = _get_role_label(result["role_name"])
+                role_label = get_role_display_name(result["role_name"], empty_label='Rol')
                 ctx = {
                     "admin_name": admin_name,
                     "role_name": role_label,

@@ -5,8 +5,7 @@ Maneja la validación de entrada para módulos y temas formativos.
 from flask_wtf import FlaskForm
 from wtforms import StringField, TextAreaField, SelectField
 from wtforms.validators import DataRequired, Length, ValidationError, Optional
-from app.users.forms import safe_int_coerce
-from app.pre_registration.forms import validate_fk_exists
+from app.utils.validators import safe_int_coerce, validate_fk_exists
 from app.trainings.services import (
     is_module_name_duplicated,
     is_training_name_duplicated

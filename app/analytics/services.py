@@ -2,6 +2,7 @@ import calendar
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta, date
 from app.utils.timezone import caracas_date_range_to_utc, get_caracas_now, to_caracas_time
+from app.utils.roles import get_role_display_name
 from sqlalchemy import func, case, and_, distinct
 from sqlalchemy.orm import joinedload, selectinload
 from app.extensions import db
@@ -440,12 +441,6 @@ class AnalyticsService:
             is_truncated = len(logs) > audit_limit
             if is_truncated:
                 logs = logs[:audit_limit]
-            role_labels = {
-                'super_admin': 'Super Administrador',
-                'state_admin': 'Administrador Estadal',
-                'applicant': 'Solicitante',
-                'system': 'Sistema / Anónimo',
-            }
             headers = [
                 'ID Evento', 'Fecha y Hora', 'Módulo', 'Acción Ejecutada',
                 'Tabla Objetivo', 'Usuario Operador', 'Cédula Operador',
@@ -490,7 +485,7 @@ class AnalyticsService:
                 else:
                     r_key = 'system'
 
-                rol_label = role_labels[r_key]
+                rol_label = get_role_display_name(r_key, extra_labels={'system': 'Sistema / Anónimo'})
 
                 if r_key == 'super_admin':
                     jur_label = "Nacional"

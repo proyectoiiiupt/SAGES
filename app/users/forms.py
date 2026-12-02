@@ -2,14 +2,8 @@ import re
 from flask_wtf import FlaskForm
 from wtforms import StringField, SelectField, PasswordField
 from wtforms.validators import DataRequired, Length, Regexp, Optional, EqualTo, Email, ValidationError
-from app.pre_registration.forms import validate_fk_exists
+from app.utils.validators import safe_int_coerce, validate_fk_exists
 from app.utils.password_utils import PASSWORD_REGEX_PATTERN
-
-def safe_int_coerce(value):
-    try:
-        return int(value)
-    except (ValueError, TypeError):
-        return None
 
 _PHONE_RE  = re.compile(r'^\+?[\d\s\-]{7,20}$')
 _CEDULA_RE = re.compile(r'^[VEve]-\d{7,8}$')

@@ -25,6 +25,8 @@ from app.models.status_model import Status
 from sqlalchemy import or_, func
 from sqlalchemy.orm import joinedload, selectinload
 from app.utils.password_utils import PASSWORD_REGEX, change_user_password, notify_password_changed
+from app.utils.formatters import format_identification, format_venezuelan_phone
+from app.utils.roles import get_role_display_name
 from app.binnacle.services import BinnacleService
 from app.binnacle.types import AuditAction, AuditModule, AuditStatus
 from app.pre_registration.services import _generate_short_code
@@ -75,41 +77,7 @@ def log_action(
         user_id=user_id
     )
 
-# PASSWORD_REGEX importado de app.utils.password_utils para mantener única fuente de verdad
-
-
-def format_identification(id_type: Optional[str], id_number: Optional[str]) -> str:
-    """
-    Formatea cédulas venezolanas: V-12.345.678 o E-1.234.567.
-    """
-    if not id_number:
-        return 'N/A'
-    
-    clean_type = str(id_type).strip().upper() if id_type else 'V'
-    if clean_type not in ['V', 'E', 'J', 'G', 'P']:
-        clean_type = 'V'
-
-    clean_num = ''.join(filter(str.isdigit, str(id_number)))
-    if not clean_num:
-        return 'N/A'
-        
-    try:
-        formatted_num = f"{int(clean_num):,}".replace(',', '.')
-        return f"{clean_type}-{formatted_num}"
-    except ValueError:
-        return f"{clean_type}-{clean_num}"
-
-
-def format_venezuelan_phone(phone_str: Optional[str]) -> str:
-    """
-    Formatea teléfonos venezolanos en formato (0414)-1234567.
-    """
-    if not phone_str or str(phone_str).strip() in ('', 'N/A', 'None'):
-        return 'N/A'
-    clean_phone = ''.join(filter(str.isdigit, str(phone_str)))
-    if len(clean_phone) >= 10:
-        return f"({clean_phone[:4]})-{clean_phone[4:]}"
-    return str(phone_str)
+# PASSWORD_REGEX, format_identification, format_venezuelan_phone y get_role_display_name importados desde app.utils
 
 
 def get_user_profile_data(user: User) -> Dict[str, Any]:
@@ -118,15 +86,11 @@ def get_user_profile_data(user: User) -> Dict[str, Any]:
     """
     person = user.person
     role_name = user.roles_assoc[0].role.name if user.roles_assoc else 'applicant'
-    
-    role_display_map = {
-        'super_admin': 'Super Administrador',
-        'state_admin': 'Administrador Estadal',
-        'director': 'Director / Solicitante',
-        'directora': 'Directora / Solicitante',
-        'applicant': 'Solicitante'
-    }
-    role_display = role_display_map.get(role_name, role_name.replace('_', ' ').title())
+    role_display = get_role_display_name(
+        role_name,
+        fallback=role_name.replace('_', ' ').title(),
+        include_legacy_titles=True,
+    )
     
     status_name = getattr(user.status, 'status_name', 'Activo') if user.status else 'Activo'
     status_code = getattr(user.status, 'status_code', 'STAT-001') if user.status else 'STAT-001'

@@ -33,6 +33,7 @@ from app.models.role_user_model import RoleUser  # Cambiado a RoleUser
 from app.models.role_model import Role
 from app.extensions import db
 from app.utils.password_utils import hash_password
+from app.utils.roles import get_role_display_name
 from app.models.status_model import Status
 from app.models.company_staff_model import CompanyStaff
 from app.pre_registration.services import _generate_short_code
@@ -141,12 +142,6 @@ def login():
                     'applicant': 'Como Solicitante puedes hacer seguimiento al estado de tu registro y consignar recaudos faltantes.'
                 }
                 
-                role_translations = {
-                    'super_admin': 'Super Administrador',
-                    'state_admin': 'Administrador Estadal',
-                    'applicant': 'Solicitante'
-                }
-                
                 user_name_str = f"{user.person.first_name} {user.person.last_name}".strip() if hasattr(user, 'person') and user.person else "Usuario"
                 
                 if not has_welcomed:
@@ -156,7 +151,7 @@ def login():
                         context={
                             "user_name": user_name_str,
                             "_display": {
-                                "Nivel de Acceso": role_translations.get(role_name, role_name.title()),
+                                "Nivel de Acceso": get_role_display_name(role_name, fallback=role_name.title()),
                                 "Instrucciones": role_instructions.get(role_name, "Explora los módulos disponibles en tu panel de control.")
                             }
                         }
@@ -674,7 +669,7 @@ def resend_activation_from_token(token):
         role_display = "Personal Administrativo"
         if person.user and person.user.roles_assoc:
             r_name = person.user.roles_assoc[0].role.name
-            role_display = "Super Administrador" if r_name == 'super_admin' else "Administrador Estadal"
+            role_display = get_role_display_name(r_name, fallback='Administrador Estadal')
         send_administrative_activation_email(
             to_email=person.email,
             token=new_token,

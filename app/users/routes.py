@@ -23,6 +23,7 @@ from app.models.role_user_model import RoleUser
 from app.pre_registration.services import _generate_short_code
 from app.users.forms import UserUpdateForm, AdminUserRegisterForm
 from app.utils.activation_utils import generate_activation_token
+from app.utils.roles import get_role_display_name
 from app.utils.email_utils import (
     send_applicant_activation_email,
     send_administrative_activation_email,
@@ -1115,7 +1116,7 @@ def resend_activation_admin(user_id):
             institution_name=inst_name
         )
     else:
-        role_display = "Super Administrador" if target_role_name == 'super_admin' else "Administrador Estadal"
+        role_display = get_role_display_name(target_role_name, fallback='Administrador Estadal')
         place_name = comp_staff.place.name if comp_staff and comp_staff.place else "CORPOELEC"
         send_administrative_activation_email(
             to_email=target_person.email,
@@ -1194,9 +1195,8 @@ def register_admin():
     form = AdminUserRegisterForm()
     
     # Cargar roles permitidos
-    _role_names = {'super_admin': 'Super Administrador', 'state_admin': 'Administrador Estadal'}
     form.role_id.choices = [('', 'Seleccione un rol...')] + [
-        (str(r.id), _role_names.get(r.name, r.name.title())) 
+        (str(r.id), get_role_display_name(r.name, fallback=r.name.title()))
         for r in Role.query.filter(Role.role_code.in_(['ROL-001', 'ROL-002'])).all()
     ]
     

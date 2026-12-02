@@ -3,6 +3,7 @@ from app.extensions import db
 from datetime import datetime, timezone
 from app.binnacle.mixins import AuditableMixin
 from app.binnacle.types import AuditModule
+from app.utils.roles import get_role_display_name
 
 class User(db.Model, UserMixin, AuditableMixin):
     __tablename__ = 'users'
@@ -60,11 +61,5 @@ class User(db.Model, UserMixin, AuditableMixin):
     @property
     def role(self) -> str:
         if self.roles_assoc and len(self.roles_assoc) > 0 and self.roles_assoc[0].role:
-            role_map = {
-                'super_admin': 'Super Administrador',
-                'state_admin': 'Administrador Estadal',
-                'applicant': 'Solicitante'
-            }
-            r_name = self.roles_assoc[0].role.name
-            return role_map.get(r_name, r_name)
+            return get_role_display_name(self.roles_assoc[0].role.name)
         return 'Usuario'
