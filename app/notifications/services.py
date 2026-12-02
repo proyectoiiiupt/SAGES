@@ -1,4 +1,7 @@
+import logging
+import secrets
 import uuid
+from datetime import datetime, timezone
 from typing import List, Optional
 from sqlalchemy import func
 from app.extensions import db
@@ -17,6 +20,9 @@ from app.models.status_model import Status
 from app.notifications.enums import NotificationEvent, NotificationType
 from app.notifications.templates_map import resolve_notification_payload
 
+logger = logging.getLogger(__name__)
+
+
 class NotificationService:
     @staticmethod
     def _get_active_status_id(session) -> Optional[int]:
@@ -24,10 +30,102 @@ class NotificationService:
         return session.query(Status.id).filter(Status.status_code == 'STAT-001').scalar()
 
     @staticmethod
-    def generate_notification_code() -> str:
-        """Genera un código único institucional NOTIF-XXXXXX."""
-        short_id = str(uuid.uuid4()).upper()[:6]
-        return f"NOTIF-{short_id}"
+    def _generate_notification_codes(count: int, session) -> List[str]:
+        """Genera `count` códigos únicos NOTIF-XXXXXX verificando colisiones en lote."""
+        if count <= 0:
+            return []
+
+        codes: List[str] = []
+        seen = set()
+
+        for _ in range(10):
+            needed = count - len(codes)
+            if needed <= 0:
+                break
+
+            batch_size = needed if needed > 1 else 5
+            candidates: List[str] = []
+            while len(candidates) < batch_size:
+                candidate = f"NOTIF-{uuid.uuid4().hex[:6].upper()}"
+                if candidate not in seen:
+                    seen.add(candidate)
+                    candidates.append(candidate)
+
+            used = set()
+            for i in range(0, len(candidates), 500):
+                chunk = candidates[i:i + 500]
+                rows = (
+                    session.query(Notification.notification_code)
+                    .filter(Notification.notification_code.in_(chunk))
+                    .all()
+                )
+                used.update(row[0] for row in rows)
+
+            available = [c for c in candidates if c not in used]
+            codes.extend(available[:needed])
+
+        if len(codes) < count:
+            logger.warning(
+                "Notification code generator exhausted 10 attempts for %s codes; using extended fallback.",
+                count,
+            )
+            while len(codes) < count:
+                fallback = f"NOTIF-{secrets.token_hex(6).upper()}"
+                if fallback not in seen:
+                    seen.add(fallback)
+                    codes.append(fallback)
+
+        return codes
+
+    @staticmethod
+    def generate_notification_code(session=None) -> str:
+        """Genera un código único institucional NOTIF-XXXXXX evitando colisiones."""
+        active_session = session or db.session
+        return NotificationService._generate_notification_codes(1, active_session)[0]
+
+    @staticmethod
+    def _bulk_dispatch(
+        session,
+        users: list,
+        event: NotificationEvent,
+        context: dict = None,
+        redirect_url: str = None,
+        action_text: str = None,
+        severity_override: NotificationType = None,
+        auto_commit: bool = True,
+    ) -> List[Notification]:
+        """Persiste notificaciones masivas usando bulk_insert_mappings y códigos únicos."""
+        if not users:
+            return []
+
+        payload = resolve_notification_payload(event, context)
+        final_type = severity_override.value if severity_override else payload["type"]
+        extra_data = context.get("_display", context) if context else None
+        codes = NotificationService._generate_notification_codes(len(users), session)
+        now = datetime.now(timezone.utc)
+
+        mappings = [
+            {
+                "notification_code": code,
+                "user_id": user.id,
+                "type": final_type,
+                "event_code": event.value,
+                "title": payload["title"],
+                "message": payload["message"],
+                "redirect_url": redirect_url,
+                "action_text": action_text,
+                "extra_data": extra_data,
+                "is_read": False,
+                "created_at": now,
+            }
+            for user, code in zip(users, codes)
+        ]
+
+        session.bulk_insert_mappings(Notification, mappings)
+        if auto_commit:
+            session.commit()
+
+        return [Notification(**mapping) for mapping in mappings]
 
     @staticmethod
     def notify_user(
@@ -49,7 +147,7 @@ class NotificationService:
             final_type = severity_override.value if severity_override else payload["type"]
             
             notification = Notification(
-                notification_code=NotificationService.generate_notification_code(),
+                notification_code=NotificationService.generate_notification_code(session),
                 user_id=user_id,
                 type=final_type,
                 event_code=event.value,
@@ -171,33 +269,16 @@ class NotificationService:
                     )
                 
             users = query.distinct().all()
-            notifications = []
-            
-            if not users:
-                return []
-                
-            payload = resolve_notification_payload(event, context)
-            final_type = severity_override.value if severity_override else payload["type"]
-            
-            for user in users:
-                notification = Notification(
-                    notification_code=NotificationService.generate_notification_code(),
-                    user_id=user.id,
-                    type=final_type,
-                    event_code=event.value,
-                    title=payload["title"],
-                    message=payload["message"],
-                    redirect_url=redirect_url,
-                    action_text=action_text,
-                    extra_data=context.get("_display", context) if context else None
-                )
-                session.add(notification)
-                notifications.append(notification)
-                
-            if not db_session:
-                session.commit()
-                
-            return notifications
+            return NotificationService._bulk_dispatch(
+                session=session,
+                users=users,
+                event=event,
+                context=context,
+                redirect_url=redirect_url,
+                action_text=action_text,
+                severity_override=severity_override,
+                auto_commit=not db_session,
+            )
         except Exception as e:
             if not db_session:
                 session.rollback()
@@ -237,33 +318,16 @@ class NotificationService:
                 query = query.filter(User.id != exclude_user_id)
                 
             users = query.distinct().all()
-            notifications = []
-            
-            if not users:
-                return []
-                
-            payload = resolve_notification_payload(event, context)
-            final_type = severity_override.value if severity_override else payload["type"]
-            
-            for user in users:
-                notification = Notification(
-                    notification_code=NotificationService.generate_notification_code(),
-                    user_id=user.id,
-                    type=final_type,
-                    event_code=event.value,
-                    title=payload["title"],
-                    message=payload["message"],
-                    redirect_url=redirect_url,
-                    action_text=action_text,
-                    extra_data=context.get("_display", context) if context else None
-                )
-                session.add(notification)
-                notifications.append(notification)
-                
-            if not db_session:
-                session.commit()
-                
-            return notifications
+            return NotificationService._bulk_dispatch(
+                session=session,
+                users=users,
+                event=event,
+                context=context,
+                redirect_url=redirect_url,
+                action_text=action_text,
+                severity_override=severity_override,
+                auto_commit=not db_session,
+            )
         except Exception as e:
             if not db_session:
                 session.rollback()
@@ -303,33 +367,16 @@ class NotificationService:
                 query = query.filter(User.id != exclude_user_id)
 
             users = query.distinct().all()
-            notifications = []
-
-            if not users:
-                return []
-
-            payload = resolve_notification_payload(event, context)
-            final_type = severity_override.value if severity_override else payload["type"]
-
-            for user in users:
-                notification = Notification(
-                    notification_code=NotificationService.generate_notification_code(),
-                    user_id=user.id,
-                    type=final_type,
-                    event_code=event.value,
-                    title=payload["title"],
-                    message=payload["message"],
-                    redirect_url=redirect_url,
-                    action_text=action_text,
-                    extra_data=context.get("_display", context) if context else None
-                )
-                session.add(notification)
-                notifications.append(notification)
-
-            if not db_session:
-                session.commit()
-
-            return notifications
+            return NotificationService._bulk_dispatch(
+                session=session,
+                users=users,
+                event=event,
+                context=context,
+                redirect_url=redirect_url,
+                action_text=action_text,
+                severity_override=severity_override,
+                auto_commit=not db_session,
+            )
         except Exception as e:
             if not db_session:
                 session.rollback()

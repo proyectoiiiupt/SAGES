@@ -10,11 +10,6 @@
             <span class="status-time local-datetime" data-utc="{{ notif.created_at.isoformat() }}" data-format="friendly">{{ notif.created_at.strftime('%d de %b, %I:%M %p') }}</span>
         </div>
         <p class="status-message">{{ notif.message }}</p>
-        {% if notif.extra_data and notif.extra_data is mapping and notif.extra_data.get('details') %}
-        <div class="status-extra-box">
-            <small>{{ notif.extra_data.details }}</small>
-        </div>
-        {% endif %}
     </div>
     <div class="action-buttons-container">
         {% if notif.redirect_url %}

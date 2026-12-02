@@ -39,12 +39,20 @@
     margin: 0;
 }
 
+.history-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
 .history-filters {
     display: flex;
     gap: 0.5rem;
     background-color: #f1f5f9;
     padding: 4px;
     border-radius: 8px;
+    margin: 0;
 }
 
 .history-filters .filter-btn {
@@ -234,7 +242,7 @@
     background-color: rgba(15, 23, 42, 0.6); /* Backdrop oscuro */
     backdrop-filter: blur(4px);
     z-index: 9999; /* Asegurar que esté por encima de todo */
-    display: flex;
+    display: none;
     align-items: center;
     justify-content: center;
     padding: 1rem;
@@ -315,6 +323,7 @@
 }
 
 .extra-data-container {
+    display: none;
     background-color: #f1f5f9;
     border-radius: 8px;
     padding: 1.25rem;

@@ -308,7 +308,7 @@ def resolve_notification_payload(event: NotificationEvent, context: dict = None)
     # Formateo seguro contra KeyError
     safe_ctx = _SafeFormattingDict(ctx)
     message = template["message_template"].format_map(safe_ctx)
-    title = template["title"].format_map(safe_ctx)
+    title = template["title"].format_map(safe_ctx)[:150]
     
     return {
         "title": title,
