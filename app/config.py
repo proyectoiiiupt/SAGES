@@ -1,6 +1,7 @@
 import os
 from datetime import timedelta
 from typing import Optional
+from urllib.parse import quote
 from dotenv import load_dotenv
 
 # Cargar variables de entorno desde el archivo .env
@@ -27,6 +28,14 @@ def _env_int(name: str, default: int, minimum: Optional[int] = None) -> int:
         return default
 
 
+def _resolve_cookie_secure() -> bool:
+    """Resuelve Secure para cookies: usa COOKIE_SECURE si está definido, o FLASK_ENV=production."""
+    explicit = _env_bool('COOKIE_SECURE', None)
+    if explicit is not None:
+        return explicit
+    return os.environ.get('FLASK_ENV', '').strip().lower() == 'production'
+
+
 class Config:
     """Configuración base de la aplicación."""
     # Seguridad
@@ -43,9 +52,9 @@ class Config:
     SESSION_COOKIE_HTTPONLY   = True
     SESSION_COOKIE_SAMESITE   = 'Lax'
     
-    # Asegurar cookies en HTTPS solo en producción
-    SESSION_COOKIE_SECURE = os.environ.get('FLASK_ENV') == 'production'
-    REMEMBER_COOKIE_SECURE = os.environ.get('FLASK_ENV') == 'production' 
+    # Cookies Secure: explícito vía COOKIE_SECURE (true en HTTPS), con respaldo a FLASK_ENV=production
+    SESSION_COOKIE_SECURE = _resolve_cookie_secure()
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
     
     # Base de Datos
     DB_USER = os.environ.get('DB_USER', 'postgres')
@@ -56,8 +65,10 @@ class Config:
     
     APP_BASE_URL = os.environ.get('APP_BASE_URL', 'http://127.0.0.1:5000').rstrip('/')
     
-    # Cadena de conexión a PostgreSQL
-    SQLALCHEMY_DATABASE_URI = f"postgresql+pg8000://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+    # Cadena de conexión a PostgreSQL (codificación RFC 3986 segura para caracteres especiales)
+    SQLALCHEMY_DATABASE_URI = (
+        f"postgresql+pg8000://{quote(DB_USER, safe='')}:{quote(DB_PASSWORD, safe='')}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+    )
     
     # Desactivar el trackeo de modificaciones para ahorrar memoria
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -70,7 +81,7 @@ class Config:
 
     # Configuración de subida de archivos (Comprobantes)
     UPLOAD_FOLDER      = os.environ.get('UPLOAD_FOLDER', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'uploads'))
-    MAX_CONTENT_LENGTH = _env_int('MAX_CONTENT_LENGTH', 5 * 1024 * 1024, minimum=1)  # 5 MB
+    MAX_CONTENT_LENGTH = _env_int('MAX_CONTENT_LENGTH', 16 * 1024 * 1024, minimum=1)  # 16 MB
 
     # Configuración SMTP (retrocompatible con Gmail 587 STARTTLS)
     SMTP_HOST          = (os.environ.get('SMTP_HOST') or 'smtp.gmail.com').strip()
