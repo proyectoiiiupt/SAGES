@@ -1,18 +1,20 @@
 from flask import jsonify, request, render_template, abort, session
 from flask_login import login_required, current_user
-from app.extensions import db
+from app.extensions import db, limiter
 from app.models.notification_model import Notification
 from app.notifications import notifications_bp
 from datetime import datetime, timezone
 
 @notifications_bp.route('/api/unread-count', methods=['GET'])
 @login_required
+@limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def api_unread_count():
     count = Notification.query.filter_by(user_id=current_user.id, is_read=False).count()
     return jsonify({"unread_count": count})
 
 @notifications_bp.route('/api/dropdown', methods=['GET'])
 @login_required
+@limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def api_dropdown():
     limit = request.args.get('limit', 3, type=int)
     notifications = Notification.query.filter_by(
@@ -36,6 +38,7 @@ def api_dropdown():
 
 @notifications_bp.route('/api/<int:id>/read', methods=['POST'])
 @login_required
+@limiter.limit("30 per minute", methods=["POST"], key_func=lambda: str(current_user.id))
 def api_mark_read(id):
     # Anti-IDOR: isolation by current_user.id
     notification = Notification.query.filter_by(id=id, user_id=current_user.id).first()
@@ -52,6 +55,7 @@ def api_mark_read(id):
 
 @notifications_bp.route('/api/mark-all-read', methods=['POST'])
 @login_required
+@limiter.limit("10 per minute", methods=["POST"], key_func=lambda: str(current_user.id))
 def api_mark_all_read():
     now = datetime.now(timezone.utc)
     
@@ -65,6 +69,7 @@ def api_mark_all_read():
 
 @notifications_bp.route('/history', methods=['GET'])
 @login_required
+@limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def history():
     page = request.args.get('page', 1, type=int)
     filter_type = request.args.get('filter', 'all')
