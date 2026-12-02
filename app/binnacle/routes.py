@@ -1,5 +1,5 @@
 from datetime import datetime
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, redirect, request, url_for
 from flask_login import login_required, current_user
 from flask_limiter.errors import RateLimitExceeded
 from sqlalchemy import and_, or_
@@ -85,45 +85,14 @@ def _apply_audit_filters(query, fecha_desde, fecha_hasta, modulo, accion, usuari
             query = query.filter(Binnacle.status.ilike(estatus.strip()))
     return query
 
-# --- RUTA PARA MOSTRAR LA PANTALLA ---
+# --- RUTA PARA MOSTRAR LA PANTALLA (Única fuente de verdad en dashboard.audit_view) ---
 @binnacle_bp.route('/', methods=['GET'])
 @login_required
 @role_required('super_admin')
 @check_permissions('view_admin_panel')
 @limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def index():
-    registros = (
-        Binnacle.query
-        .options(joinedload(Binnacle.user).joinedload(User.person))
-        .order_by(Binnacle.created_at.desc())
-        .limit(20)
-        .all()
-    )
-    
-    logs_formateados = []
-    for r in registros:
-        dt_vzla = to_caracas_time(r.created_at)
-        logs_formateados.append({
-            "id": r.id,
-            "date": dt_vzla.strftime("%d/%m/%Y %I:%M %p") if dt_vzla else "",
-            "user": _resolve_log_user(r),
-            "module": r.module,
-            "action": r.action_type,
-            "desc": r.description[:45] + "..." if r.description else "",
-            "status": format_audit_status(r.status, r.action_type)
-        })
-        
-    audit_modules = [m.value for m in AuditModule if m != AuditModule.SERVICES]
-    audit_actions = [a.value for a in AuditAction]
-
-    return render_template(
-        'dashboard/audit_log.html',
-        logs=logs_formateados,
-        audit_modules=audit_modules,
-        audit_actions=audit_actions,
-        module_actions_map=MODULE_ACTIONS_MAP,
-        max_date=get_caracas_today().isoformat(),
-    )
+    return redirect(url_for('dashboard.audit_view'))
 
 # --- RUTA DEL MODAL FORENSE ---
 @binnacle_bp.route('/api/logs/<int:log_id>', methods=['GET'])
