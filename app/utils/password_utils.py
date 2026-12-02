@@ -1,6 +1,6 @@
 import re
 import secrets
-from flask import has_request_context, session
+from flask import current_app, has_request_context, session
 from flask_login import current_user
 from app.extensions import db, bcrypt
 
@@ -50,3 +50,31 @@ def change_user_password(user, new_password: str) -> bool:
             session['session_token'] = new_token
 
     return True
+
+
+def notify_password_changed(user_id: int, change_method: str, method_label: str) -> None:
+    """
+    Dispara la notificación de seguridad SECURITY_PASSWORD_CHANGED para el usuario
+    sin interrumpir el flujo principal ante fallos transitorios de notificación.
+    """
+    try:
+        from app.notifications.services import NotificationService
+        from app.notifications.enums import NotificationEvent
+
+        NotificationService.notify_user(
+            user_id=user_id,
+            event=NotificationEvent.SECURITY_PASSWORD_CHANGED,
+            context={
+                "change_method": change_method,
+                "_display": {
+                    "Método": method_label,
+                    "Acción": "Sesiones previas invalidadas por seguridad",
+                },
+            },
+            redirect_url="/users/profile",
+            action_text="Revisar Perfil",
+        )
+    except Exception:
+        current_app.logger.error(
+            "Error enviando notificación de cambio de contraseña", exc_info=True
+        )

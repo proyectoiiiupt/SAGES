@@ -24,7 +24,7 @@ from app.models.institution_model import Institution
 from app.models.status_model import Status
 from sqlalchemy import or_, func
 from sqlalchemy.orm import joinedload, selectinload
-from app.utils.password_utils import PASSWORD_REGEX, change_user_password
+from app.utils.password_utils import PASSWORD_REGEX, change_user_password, notify_password_changed
 from app.binnacle.services import BinnacleService
 from app.binnacle.types import AuditAction, AuditModule, AuditStatus
 from app.pre_registration.services import _generate_short_code
@@ -573,6 +573,13 @@ def change_profile_password(user: User, current_password: str, new_password: str
             action_type=AuditAction.CAMBIO_PASSWORD_PERFIL.value,
             description='Actualización de contraseña realizada por el usuario en su perfil',
             status=AuditStatus.MODIFICADO.value
+        )
+
+        # 8. Disparar notificación de seguridad al usuario
+        notify_password_changed(
+            user_id=user.id,
+            change_method="desde tu perfil de usuario",
+            method_label="Cambio desde Perfil"
         )
 
         return True, "Tu contraseña ha sido actualizada exitosamente."

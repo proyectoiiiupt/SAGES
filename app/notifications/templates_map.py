@@ -40,6 +40,12 @@ NOTIFICATION_TEMPLATES = {
         "default_type": NotificationType.INFO,
         "required_context": []
     },
+    NotificationEvent.SECURITY_PASSWORD_CHANGED: {
+        "title": "Alerta de Seguridad: Contraseña Actualizada",
+        "message_template": "Tu contraseña ha sido actualizada exitosamente ({change_method}). Si no reconoces esta acción, contacta de inmediato al soporte técnico o administrador.",
+        "default_type": NotificationType.WARNING,
+        "required_context": ["change_method"]
+    },
 
     # =========================================================================
     # GESTIÓN DE INSTITUCIONES (EXISTENTES - INTACTOS)
@@ -293,7 +299,8 @@ def resolve_notification_payload(event: NotificationEvent, context: dict = None)
         "changes_summary": "Permisos actualizados",
         "company_name": "CORPOELEC",
         "updated_fields": "Datos actualizados",
-        "place_name": "Sede"
+        "place_name": "Sede",
+        "change_method": "cambio de credenciales"
     }
     for k, v in defaults.items():
         ctx.setdefault(k, v)

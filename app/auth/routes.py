@@ -844,7 +844,7 @@ def new_password():
             flash('La contraseña no puede exceder 128 caracteres.', 'danger')
             return render_template('auth/new_password.html')
 
-        from app.utils.password_utils import PASSWORD_REGEX, change_user_password
+        from app.utils.password_utils import PASSWORD_REGEX, change_user_password, notify_password_changed
         if not PASSWORD_REGEX.match(password):
             flash('La contraseña no cumple los requisitos de seguridad.', 'danger')
             return render_template('auth/new_password.html')
@@ -857,6 +857,12 @@ def new_password():
             description='Contraseña cambiada exitosamente vía recuperación OTP',
             user=user,
             status=AuditStatus.COMPLETADO.value
+        )
+
+        notify_password_changed(
+            user_id=user.id,
+            change_method="vía recuperación de contraseña (OTP)",
+            method_label="Recuperación por Código OTP"
         )
 
         session.pop('pw_reset_verified', None)

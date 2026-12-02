@@ -16,6 +16,7 @@ class NotificationEvent(str, Enum):
     # Ciclo de Vida de Cuentas y Seguridad
     USER_WELCOME_FIRST_LOGIN = "USER_WELCOME"          # Bienvenida en primer inicio de sesión
     USER_PROFILE_UPDATED = "USER_PROFILE_UPDATED"      # Edición de ficha personal por rol superior
+    SECURITY_PASSWORD_CHANGED = "SEC_PASSWORD_CHANGED" # Cambio o restablecimiento de contraseña de cuenta
 
     # Gestión de Instituciones
     INSTITUTION_DATA_UPDATED = "INST_DATA_UPDATED"     # Edición de datos institucionales (notifica a afiliados)
