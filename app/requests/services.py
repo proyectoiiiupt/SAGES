@@ -1670,7 +1670,7 @@ def plan_training_session(request_id: int, planned_date, notes: str, admin_user,
                         ],
                     },
                     exclude_user_id=admin_user.id,
-                    redirect_url=f"/requests/{req.id}/detail",
+                    redirect_url=f"/requests/audit-detail/{req.id}",
                     action_text="Auditar Justificación"
                 )
         except Exception as notif_err:
