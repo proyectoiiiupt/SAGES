@@ -28,6 +28,7 @@ import threading
 from app.models.institution_type_model import InstitutionType
 from app.pre_registration import pre_registration_bp
 from app.pre_registration.forms import (
+    MAX_STR_LEN,
     PlantelCodeForm,
     EmailCheckForm,
     CedulaCheckForm,
@@ -603,6 +604,12 @@ def complete_registration():
             prefix=raw_prefix,
             acronym=raw_acronym,
         )
+        if len(formatted_name) > MAX_STR_LEN:
+            return jsonify({
+                'errors': [
+                    f'El nombre completo de la institución (con prefijo y siglas) no puede exceder los {MAX_STR_LEN} caracteres.'
+                ]
+            }), 400
 
         inst_data = {
             'plantel_code':              inst_form.plantel_code.data.strip().upper(),

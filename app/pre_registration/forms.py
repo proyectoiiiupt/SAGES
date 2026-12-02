@@ -13,12 +13,13 @@ import re
 from flask_wtf import FlaskForm
 from wtforms import StringField, SelectField, TextAreaField, IntegerField
 from wtforms.validators import (
-    DataRequired, Optional, Length, Email, Regexp, ValidationError
+    DataRequired, Optional, Length, Email, Regexp, ValidationError, StopValidation
 )
 from app.utils.validators import validate_fk_exists
 
 # Constantes de longitud máxima para los campos
 MAX_STR_LEN       = 200
+MAX_NAME_LEN      = 100
 MAX_TEXT_LEN      = 500
 MAX_EMAIL_LEN     = 100
 MAX_PHONE_LEN     = 20
@@ -29,6 +30,22 @@ _PHONE_RE  = re.compile(
     r'^\+?(?:(?:\d{1,4}[\s\-]?)?\(\d{2,5}\)[\s\-]?\d(?:[\d\s\-]*\d)?|\d[\d\s\-]*\d)$'
 )
 _CEDULA_RE = re.compile(r'^[VEve]-\d{7,8}$')
+
+
+class OptionalData:
+    """Validador opcional compatible tanto con formdata (HTML) como con data=dict (JSON)."""
+    field_flags = {'optional': True}
+
+    def __call__(self, form, field):
+        if field.raw_data:
+            if isinstance(field.raw_data[0], str) and not field.raw_data[0].strip():
+                field.errors[:] = []
+                raise StopValidation()
+            return
+        val = field.data
+        if val is None or (isinstance(val, str) and not val.strip()):
+            field.errors[:] = []
+            raise StopValidation()
 
 
 def validate_venezuelan_phone(optional: bool = False):
@@ -302,17 +319,17 @@ class PersonForm(FlaskForm):
         'Primer Nombre',
         validators=[
             DataRequired(message='El primer nombre es obligatorio.'),
-            Length(min=2, max=MAX_STR_LEN,
-                   message='"Primer Nombre" debe tener al menos %(min)d caracteres.'),
+            Length(min=2, max=MAX_NAME_LEN,
+                   message='"Primer Nombre" debe tener entre %(min)d y %(max)d caracteres.'),
         ]
     )
 
     second_name = StringField(
         'Segundo Nombre',
         validators=[
-            Optional(),
-            Length(min=2, max=MAX_STR_LEN,
-                   message='"Segundo Nombre" debe tener al menos %(min)d caracteres.'),
+            OptionalData(),
+            Length(min=2, max=MAX_NAME_LEN,
+                   message='"Segundo Nombre" debe tener entre %(min)d y %(max)d caracteres.'),
         ]
     )
 
@@ -320,17 +337,17 @@ class PersonForm(FlaskForm):
         'Primer Apellido',
         validators=[
             DataRequired(message='El primer apellido es obligatorio.'),
-            Length(min=2, max=MAX_STR_LEN,
-                   message='"Primer Apellido" debe tener al menos %(min)d caracteres.'),
+            Length(min=2, max=MAX_NAME_LEN,
+                   message='"Primer Apellido" debe tener entre %(min)d y %(max)d caracteres.'),
         ]
     )
 
     middle_name = StringField(
         'Segundo Apellido',
         validators=[
-            Optional(),
-            Length(min=2, max=MAX_STR_LEN,
-                   message='"Segundo Apellido" debe tener al menos %(min)d caracteres.'),
+            OptionalData(),
+            Length(min=2, max=MAX_NAME_LEN,
+                   message='"Segundo Apellido" debe tener entre %(min)d y %(max)d caracteres.'),
         ]
     )
 
