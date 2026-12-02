@@ -118,20 +118,7 @@ def get_dashboard_indicators(user=None):
 
     except Exception:
         current_app.logger.error("Error al calcular indicadores del dashboard", exc_info=True)
-        # Valores por defecto seguros ante cualquier excepción
-        return {
-            'total_requests': 0,
-            'active_users': 0,
-            'resolution_rate': 0,
-            'pending_requests': 0,
-            'attended_requests': 0,
-            'in_process_requests': 0,
-            'planned_requests': 0,
-            'jurisdiction_label': jurisdiction_label,
-            'is_super_admin': True,
-            'user_state': None,
-            'jurisdiction_summary': []
-        }
+        raise
 
 def get_audit_logs(limit=None):
     """
@@ -254,18 +241,9 @@ def get_map_states_distribution():
             'summary': national_totals
         }
         
-    except Exception as e:
+    except Exception:
         current_app.logger.error("Error al calcular distribución del mapa nacional", exc_info=True)
-        return {
-            'states': [],
-            'summary': {
-                'red_new': 0,
-                'yellow_in_progress': 0,
-                'green_completed': 0,
-                'gray_closed': 0,
-                'total': 0
-            }
-        }
+        raise
 
 
 def get_state_demand_details(state_id: int):
@@ -372,6 +350,6 @@ def get_state_demand_details(state_id: int):
             ]
         }
         
-    except Exception as e:
+    except Exception:
         current_app.logger.error(f"Error al obtener detalle de demanda para estado {state_id}", exc_info=True)
-        return None
+        raise
