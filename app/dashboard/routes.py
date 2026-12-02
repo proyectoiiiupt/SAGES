@@ -96,10 +96,11 @@ def api_map_states():
             'states': data['states'],
             'summary': data['summary']
         })
-    except Exception as e:
+    except Exception:
+        current_app.logger.exception("Error al obtener distribución de estados para el mapa")
         return jsonify({
             'success': False,
-            'error': str(e)
+            'error': 'Ocurrió un error interno al cargar los datos del mapa.'
         }), 500
 
 
@@ -124,10 +125,11 @@ def api_map_state_details(state_id):
             'success': True,
             'data': details
         })
-    except Exception as e:
+    except Exception:
+        current_app.logger.exception(f"Error al obtener detalle de demanda para state_id={state_id}")
         return jsonify({
             'success': False,
-            'error': str(e)
+            'error': 'Ocurrió un error interno al cargar el detalle del estado.'
         }), 500
 
 
