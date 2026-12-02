@@ -1,0 +1,285 @@
+/* ==========================================================================
+   ESTILOS DEL PANEL ADMINISTRATIVO (BITÁCORA RECIENTE, LAYOUT Y FLASH)
+   Extraído de app/templates/dashboard/dashboard.html
+   ========================================================================== */
+
+/* Layout de cuadrícula 70% / 30% sin desbordamiento horizontal por el gap */
+.dashboard-bottom-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-items: stretch;
+    gap: 1.5rem;
+    margin-top: 0.25rem;
+}
+
+.dashboard-bottom-grid--with-map {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+}
+
+/* Evita que los elementos hijos del grid rompan el contenedor */
+.dashboard-bottom-grid > div {
+    min-width: 0;
+}
+
+/* Tarjeta estándar SAGES para Registro de Actividad (sin paginación) */
+.figma-table-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+}
+
+.figma-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.05rem 1.25rem 0.85rem 1.25rem;
+    border-bottom: 1px solid #f1f5f9;
+    background: #ffffff;
+}
+
+.figma-card-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #1e293b;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.figma-card-title svg {
+    color: #019577;
+    flex-shrink: 0;
+}
+
+.dash-table-scope {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 0.2rem 0.55rem;
+    background: #e0f2fe;
+    color: #0369a1;
+    border-radius: 20px;
+    white-space: nowrap;
+}
+
+/* Contenedor flexible de la tabla */
+.figma-table-body-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    overflow-x: auto;
+}
+
+/* Colores estrictos de estatus */
+.badge-pill {
+    display: inline-block;
+    padding: 0.22rem 0.62rem;
+    border-radius: 20px;
+    font-weight: 700;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.badge-completed { background: #d1fae5; color: #065f46; }
+.badge-modified  { background: #fef3c7; color: #92400e; }
+.badge-process   { background: #e0f2fe; color: #0369a1; }
+.badge-failed    { background: #fee2e2; color: #991b1b; }
+.badge-action    { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
+
+/* Tabla estándar SAGES (misma estética que audit_log / mon-table) */
+.figma-table {
+    width: 100%;
+    min-width: 600px;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+    table-layout: fixed;
+}
+
+.figma-table thead tr {
+    background: #f8fafc;
+    border-bottom: 2px solid #e2e8f0;
+}
+
+.figma-table th {
+    padding: 0.8rem 0.85rem;
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    color: #475569;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    text-align: left;
+}
+
+.figma-table th.col-status,
+.figma-table td.col-status {
+    text-align: center;
+}
+
+.figma-table tbody tr {
+    border-bottom: 1px solid #e2e8f0;
+    transition: background-color 0.2s ease;
+}
+
+.figma-table tbody tr:nth-child(odd) {
+    background-color: #ffffff;
+}
+
+.figma-table tbody tr:nth-child(even) {
+    background-color: #eaeded;
+}
+
+.figma-table tbody tr:hover {
+    background-color: #dbe2e6;
+}
+
+.figma-table--fill {
+    height: 100%;
+}
+
+.figma-table td {
+    padding: 0.72rem 0.85rem;
+    color: #334155;
+    vertical-align: middle;
+}
+
+.figma-table .col-date   { width: 18%; }
+.figma-table .col-user   { width: 24%; }
+.figma-table .col-module { width: 16%; }
+.figma-table .col-action { width: 26%; }
+.figma-table .col-status { width: 16%; }
+
+.dash-truncate {
+    display: block;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dash-badge-truncate {
+    display: inline-block;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}
+
+.dash-date-main {
+    display: block;
+    font-family: monospace;
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: #1e293b;
+    white-space: nowrap;
+}
+
+.dash-date-sub {
+    display: block;
+    font-family: monospace;
+    font-size: 0.74rem;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.dash-module-text {
+    text-transform: uppercase;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #475569;
+}
+
+.figma-table .empty-state {
+    padding: 3rem 1.25rem !important;
+}
+
+.table-footer {
+    margin-top: auto;
+    padding: 0.78rem 1.25rem;
+    background: #fafafa;
+    border-top: 1px solid #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.dash-footer-hint {
+    font-size: 0.74rem;
+    color: #94a3b8;
+    margin: 0;
+}
+
+.btn-ver-mas {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #019577;
+    font-weight: 700;
+    text-decoration: none;
+    font-size: 0.84rem;
+    transition: color 0.2s ease;
+}
+
+.btn-ver-mas:hover {
+    color: #00755d;
+}
+
+.dash-flash-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.dash-flash-alert {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0.85rem 1.1rem;
+    border-radius: 12px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.dash-flash-alert--warning {
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.dash-flash-alert--success {
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+    color: #166534;
+}
+
+.dash-flash-alert--info {
+    border-color: #bae6fd;
+    background: #f0f9ff;
+    color: #075985;
+}
+
+/* Punto de quiebre para laptops con sidebar */
+@media (max-width: 1024px) {
+    .dashboard-bottom-grid,
+    .dashboard-bottom-grid--with-map {
+        grid-template-columns: 1fr;
+    }
+}

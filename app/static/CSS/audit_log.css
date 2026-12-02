@@ -1,0 +1,291 @@
+/* ==========================================================================
+   ESTILOS DE LA CONSOLA DE AUDITORÍA Y MODAL FORENSE
+   Extraído de app/templates/dashboard/audit_log.html
+   ========================================================================== */
+
+/* Ajustes estructurales locales para la vista de Auditoría */
+.audit-container {
+    gap: 18px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.audit-container > .monitoring-filters-card,
+.audit-container > .mon-table-container {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.audit-back-row {
+    display: flex;
+    align-items: center;
+}
+
+/* Badges de estatus y acción */
+.badge-completed { display: inline-block; white-space: nowrap; background: #d1fae5; color: #065f46; padding: 0.25rem 0.65rem; border-radius: 20px; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; }
+.badge-modified  { display: inline-block; white-space: nowrap; background: #fef3c7; color: #92400e; padding: 0.25rem 0.65rem; border-radius: 20px; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; }
+.badge-process   { display: inline-block; white-space: nowrap; background: #e0f2fe; color: #0369a1; padding: 0.25rem 0.65rem; border-radius: 20px; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; }
+.badge-failed    { display: inline-block; white-space: nowrap; background: #fee2e2; color: #991b1b; padding: 0.25rem 0.65rem; border-radius: 20px; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; }
+.badge-action    { display: inline-block; white-space: nowrap; background: #f3f4f6; color: #374151; padding: 0.25rem 0.65rem; border-radius: 20px; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; border: 1px solid #d1d5db; }
+
+/* Barra de filtros alineada al estándar Monitoreo Nacional */
+.audit-filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.audit-filter-form .search-input-wrapper {
+    flex: 1 1 220px;
+    min-width: 200px;
+}
+
+.audit-filter-form .monitoring-search-input,
+.audit-filter-form .monitoring-select,
+.audit-filter-form .btn-filter-clear {
+    height: 40px;
+    box-sizing: border-box;
+}
+
+.audit-filter-form .monitoring-select {
+    min-width: 155px;
+    flex: 0 1 185px;
+    padding: 0 12px;
+}
+
+.audit-filter-form .btn-filter-clear {
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+}
+
+.audit-date-wrapper {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px 0 12px;
+    height: 40px;
+    border: 1px solid var(--monitoring-border, #e2e8f0);
+    border-radius: 8px;
+    background: #ffffff;
+    box-sizing: border-box;
+    transition: all 0.2s ease;
+}
+
+.audit-date-wrapper:focus-within {
+    border-color: var(--monitoring-primary, #0056b3);
+    box-shadow: 0 0 0 3px rgba(0, 86, 179, 0.15);
+}
+
+.audit-date-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #64748b;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.audit-date-input {
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: 0.88rem;
+    color: #0f172a;
+    font-family: inherit;
+    cursor: pointer;
+    padding: 0;
+    min-width: 122px;
+}
+
+/* Truncamiento estricto CSS en tabla de bitácora (previene ruptura de layout) */
+.audit-table th.col-desc,
+.audit-table td.col-desc {
+    text-align: left;
+}
+
+.audit-table .col-num {
+    width: 52px;
+    max-width: 52px;
+    text-align: center;
+}
+
+.audit-table .col-date {
+    width: 155px;
+    white-space: nowrap;
+    font-family: monospace;
+    font-size: 0.83rem;
+}
+
+.audit-table .col-user {
+    max-width: 195px;
+}
+
+.audit-table .col-module {
+    max-width: 135px;
+}
+
+.audit-table .col-action {
+    max-width: 185px;
+}
+
+.audit-table .col-desc {
+    max-width: 270px;
+}
+
+.audit-table .col-status {
+    width: 115px;
+    white-space: nowrap;
+}
+
+.audit-table .col-action-btn {
+    width: 65px;
+    white-space: nowrap;
+}
+
+.audit-truncate {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.audit-truncate-user {
+    max-width: 185px;
+    margin: 0 auto;
+    font-weight: 500;
+    color: #0f172a;
+}
+
+.audit-truncate-module {
+    max-width: 125px;
+    margin: 0 auto;
+    text-transform: uppercase;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #475569;
+}
+
+.audit-truncate-desc {
+    max-width: 260px;
+    color: #475569;
+}
+
+.audit-badge-truncate {
+    display: inline-block;
+    max-width: 175px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}
+
+.audit-user-unregistered {
+    display: block;
+    font-size: 0.7rem;
+    color: #991b1b;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 185px;
+    margin: 0 auto;
+}
+
+/* Estructura Modal Forense */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(15, 23, 42, 0.6);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+}
+
+.forensic-modal {
+    background: #ffffff;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 850px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+}
+
+.forensic-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+    border-radius: 12px 12px 0 0;
+}
+
+.forensic-section {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.section-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Tabla Diff */
+.diff-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    border: 1px solid #e2e8f0;
+}
+.diff-table th { background: #f1f5f9; padding: 0.5rem; text-align: left; font-weight: 600; }
+.diff-table td { padding: 0.5rem; border-top: 1px solid #e2e8f0; }
+.diff-old { background: rgba(220, 53, 69, 0.08); color: #991b1b; text-decoration: line-through; }
+.diff-new { background: rgba(40, 167, 69, 0.08); color: #166534; font-weight: bold; }
+
+.btn-forensic-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #64748b;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    padding: 0.55rem 1.25rem;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+.btn-forensic-close:hover {
+    background: #475569;
+}
+
+@media (max-width: 768px) {
+    .audit-filter-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .audit-date-wrapper {
+        width: 100%;
+        justify-content: space-between;
+    }
+    .audit-filter-form .search-input-wrapper,
+    .audit-filter-form .monitoring-select,
+    .audit-filter-form .btn-filter-clear {
+        width: 100%;
+        min-width: 100%;
+        flex: 1 1 auto;
+    }
+}
