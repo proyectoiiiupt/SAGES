@@ -1,4 +1,4 @@
-from flask import jsonify, request, render_template, abort, session
+from flask import jsonify, request, render_template, session, current_app
 from flask_login import login_required, current_user
 from app.extensions import db, limiter
 from app.models.notification_model import Notification
@@ -44,13 +44,18 @@ def api_mark_read(id):
     # Anti-IDOR: isolation by current_user.id
     notification = Notification.query.filter_by(id=id, user_id=current_user.id).first()
     if not notification:
-        abort(404)
-        
+        return jsonify({"success": False, "message": "Notificación no encontrada."}), 404
+
     if not notification.is_read:
-        notification.is_read = True
-        notification.read_at = datetime.now(timezone.utc)
-        db.session.commit()
-        
+        try:
+            notification.is_read = True
+            notification.read_at = datetime.now(timezone.utc)
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            current_app.logger.error("[ERROR api_mark_read]", exc_info=True)
+            return jsonify({"success": False, "message": "Error al marcar la notificación como leída."}), 500
+
     unread_count = Notification.query.filter_by(user_id=current_user.id, is_read=False).count()
     return jsonify({"success": True, "unread_count": unread_count})
 
@@ -59,13 +64,18 @@ def api_mark_read(id):
 @limiter.limit("10 per minute", methods=["POST"], key_func=lambda: str(current_user.id))
 def api_mark_all_read():
     now = datetime.now(timezone.utc)
-    
-    Notification.query.filter_by(user_id=current_user.id, is_read=False).update(
-        {Notification.is_read: True, Notification.read_at: now},
-        synchronize_session=False
-    )
-    db.session.commit()
-    
+
+    try:
+        Notification.query.filter_by(user_id=current_user.id, is_read=False).update(
+            {Notification.is_read: True, Notification.read_at: now},
+            synchronize_session=False
+        )
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.error("[ERROR api_mark_all_read]", exc_info=True)
+        return jsonify({"success": False, "message": "Error al marcar las notificaciones como leídas."}), 500
+
     return jsonify({"success": True, "unread_count": 0})
 
 @notifications_bp.route('/history', methods=['GET'])
