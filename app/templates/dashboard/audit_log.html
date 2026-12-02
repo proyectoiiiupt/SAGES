@@ -115,9 +115,10 @@
                         <td class="col-num code-cell">{{ loop.index }}</td>
                         <td class="col-date">{{ log.date }}</td>
                         <td class="col-user">
-                            <span class="audit-truncate audit-truncate-user" title="{{ log.user | e }}">{{ log.user | e }}</span>
                             {% if "No registrado" in log.user %}
-                                <span class="audit-user-unregistered">(No registrado)</span>
+                                <span class="audit-user-unregistered" title="{{ log.user | e }}">{{ log.user | e }}</span>
+                            {% else %}
+                                <span class="audit-truncate audit-truncate-user" title="{{ log.user | e }}">{{ log.user | e }}</span>
                             {% endif %}
                         </td>
                         <td class="col-module">

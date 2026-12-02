@@ -323,16 +323,15 @@
                     const safeStatus = escapeHtml(log.status || '');
                     const safeId = escapeHtml(log.id);
 
-                    const unregisteredBadge = (log.user && log.user.includes('No registrado'))
-                        ? '<span class="audit-user-unregistered">(No registrado)</span>'
-                        : '';
+                    const userCellHtml = (log.user && log.user.includes('No registrado'))
+                        ? `<span class="audit-user-unregistered" title="${safeUser}">${safeUser}</span>`
+                        : `<span class="audit-truncate audit-truncate-user" title="${safeUser}">${safeUser}</span>`;
 
                     tr.innerHTML = `
                         <td class="col-num code-cell">${(curPage - 1) * PER_PAGE + index + 1}</td>
                         <td class="col-date">${safeDate}</td>
                         <td class="col-user">
-                            <span class="audit-truncate audit-truncate-user" title="${safeUser}">${safeUser}</span>
-                            ${unregisteredBadge}
+                            ${userCellHtml}
                         </td>
                         <td class="col-module">
                             <span class="audit-truncate audit-truncate-module" title="${safeModule}">${safeModule}</span>
