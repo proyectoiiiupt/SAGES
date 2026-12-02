@@ -239,6 +239,43 @@
         color: #00755d;
     }
 
+    .dash-flash-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .dash-flash-alert {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0.85rem 1.1rem;
+        border-radius: 12px;
+        font-size: 0.88rem;
+        font-weight: 600;
+        border: 1px solid #fecaca;
+        background: #fef2f2;
+        color: #991b1b;
+    }
+
+    .dash-flash-alert--warning {
+        border-color: #fde68a;
+        background: #fffbeb;
+        color: #92400e;
+    }
+
+    .dash-flash-alert--success {
+        border-color: #bbf7d0;
+        background: #f0fdf4;
+        color: #166534;
+    }
+
+    .dash-flash-alert--info {
+        border-color: #bae6fd;
+        background: #f0f9ff;
+        color: #075985;
+    }
+
     /* Punto de quiebre para laptops con sidebar */
     @media (max-width: 1024px) {
         .dashboard-bottom-grid {
@@ -259,6 +296,19 @@
         badge_variant='info',
         badge_icon='globe'
     ) }}
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="dash-flash-stack" role="status" aria-live="polite">
+            {% for category, message in messages %}
+            {% set cls = 'dash-flash-alert--warning' if category == 'warning' else ('dash-flash-alert--success' if category == 'success' else ('dash-flash-alert--info' if category == 'info' else '')) %}
+            <div class="dash-flash-alert {{ cls }}" role="alert">
+                <span>{{ message }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    {% endwith %}
 
     <!-- ── INDICADORES SUPERIORES AUTOMATIZADOS (KPIS) (Intactos) ── -->
     <div class="kpi-grid">
