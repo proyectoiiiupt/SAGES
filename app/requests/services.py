@@ -819,11 +819,13 @@ def get_state_dashboard_metrics(state_id: int) -> dict:
     }
 
 
-def _emit_sla_alerts_for_requests(requests_list):
+def _emit_sla_alerts_for_requests(requests_list, db_session=None):
     """
     Verifica de forma idempotente (sin duplicar notificaciones en base de datos)
     si las solicitudes listadas han alcanzado el umbral preventivo (48h-72h) o
     crítico (>72h / >10 días) y emite las alertas correspondientes por única vez.
+    Si `db_session` es None, cada alerta nueva hace commit inmediato; si se pasa
+    una sesión (ej. desde run_proactive_sla_check), participa en el commit atómico del llamador.
     """
     if not requests_list:
         return
@@ -864,7 +866,7 @@ def _emit_sla_alerts_for_requests(requests_list):
                             },
                             action_text="Planificar Ahora",
                             only_if_unread=True,
-                            db_session=db.session
+                            db_session=db_session
                         )
                 elif hours > 72:
                     if req.attended_by_id:
@@ -886,7 +888,7 @@ def _emit_sla_alerts_for_requests(requests_list):
                             },
                             action_text="Justificar y Planificar",
                             only_if_unread=True,
-                            db_session=db.session
+                            db_session=db_session
                         )
 
             # 2. Fase de Ejecución / Cierre Post-Jornada (STAT-005 y STAT-006)
@@ -921,7 +923,7 @@ def _emit_sla_alerts_for_requests(requests_list):
                         },
                         action_text="Cerrar y Justificar",
                         only_if_unread=True,
-                        db_session=db.session
+                        db_session=db_session
                     )
     except Exception as notif_err:
         import logging
@@ -991,7 +993,7 @@ def run_proactive_sla_check() -> dict:
                         db.session.add(tracking)
                         transitioned += 1
 
-    _emit_sla_alerts_for_requests(active_requests)
+    _emit_sla_alerts_for_requests(active_requests, db_session=db.session)
 
     # Caducidad automática de seguridad (Día MAX_LIFECYCLE_DAYS + AUTO_EXPIRE_GRACE_DAYS)
     expired_count = 0
@@ -1062,8 +1064,11 @@ def run_proactive_sla_check() -> dict:
                         user_identifier='SISTEMA',
                         session_instance=db.session
                     )
-                except Exception:
-                    pass
+                except Exception as audit_err:
+                    import logging
+                    logging.getLogger(__name__).warning(
+                        f"No se pudo registrar bitácora de caducidad automática para {req.request_code}: {audit_err}"
+                    )
 
                 try:
                     inst_name = (
@@ -1117,8 +1122,11 @@ def run_proactive_sla_check() -> dict:
                             action_text="Ver Motivo",
                             db_session=db.session
                         )
-                except Exception:
-                    pass
+                except Exception as notif_err:
+                    import logging
+                    logging.getLogger(__name__).warning(
+                        f"No se pudo emitir notificación de caducidad automática para {req.request_code}: {notif_err}"
+                    )
 
     db.session.commit()
 
