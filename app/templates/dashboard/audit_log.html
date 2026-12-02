@@ -489,7 +489,7 @@
             <span id="m-status" class="badge-modified"></span>
             <span class="badge-action" style="margin: 0 10px;">Módulo: <span id="m-module"></span></span>
             <span class="badge-action">Acción: <span id="m-action"></span></span>
-            <p style="margin: 10px 0 0 0; font-size: 0.85rem; color: #64748b;">Fecha y Hora: <span id="m-date"></span> UTC</p>
+            <p style="margin: 10px 0 0 0; font-size: 0.85rem; color: #64748b;">Fecha y Hora: <span id="m-date"></span> VET (UTC-4)</p>
         </div>
 
         <div class="forensic-section">
@@ -609,6 +609,13 @@
         }
         if (val === null || val === undefined || val === '') {
             return '<span style="color:#6c757d;">(Vacío)</span>';
+        }
+        if (typeof val === 'object') {
+            try {
+                return escapeHtml(JSON.stringify(val));
+            } catch (_) {
+                return escapeHtml(String(val));
+            }
         }
         return escapeHtml(val);
     }
@@ -766,7 +773,9 @@
             .then(async response => {
                 const json = await response.json();
                 if (!response.ok) {
-                    throw new Error(json.message || 'Error en la red');
+                    const err = new Error(json.message || 'Ocurrió un error al cargar los datos.');
+                    err.isServerMessage = Boolean(json && json.message);
+                    throw err;
                 }
                 return json;
             })
@@ -849,7 +858,12 @@
             .catch(error => {
                 if (currentSeq !== requestSeq) return;
                 console.error("Error al filtrar la tabla:", error);
-                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #991b1b; padding: 2.5rem;">Ocurrió un error al cargar los datos.</td></tr>';
+                const msg = escapeHtml(
+                    (error && error.isServerMessage && error.message)
+                        ? error.message
+                        : 'Ocurrió un error al cargar los datos.'
+                );
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: #991b1b; padding: 2.5rem;">${msg}</td></tr>`;
                 renderizarPaginacion(1, 0, 0, 0);
             });
     }
