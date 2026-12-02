@@ -1075,12 +1075,21 @@ def run_proactive_sla_check() -> dict:
                         getattr(req.training, 'name', None)
                         or getattr(req.training, 'training_name', 'Formación Solicitada')
                     )
+                    reason_label = 'Caducidad automática de ciclo (33+ días)'
+                    justification_text = 'Cierre automático por vencimiento máximo de ciclo.'
                     cancel_context = {
                         'request_code': req.request_code,
                         'institution_name': inst_name,
                         'training_name': training_name,
-                        'reason_name': 'Caducidad automática de ciclo (33+ días)',
-                        'justification': 'Cierre automático por vencimiento máximo de ciclo.',
+                        'reason_name': reason_label,
+                        'justification': justification_text,
+                        '_display': [
+                            ("Código de Solicitud", req.request_code),
+                            ("Institución", inst_name),
+                            ("Taller Formativo", training_name),
+                            ("Motivo", reason_label),
+                            ("Justificación", justification_text),
+                        ],
                     }
                     NotificationService.notify_role(
                         role_name='super_admin',
