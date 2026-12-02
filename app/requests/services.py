@@ -253,10 +253,42 @@ def _generate_request_code() -> str:
     return f"{prefix}{new_num:05d}"
 
 
+def get_active_training_for_request(training_id) -> Training | None:
+    """
+    Retorna el tema formativo únicamente si existe, no ha sido eliminado lógicamente
+    (deleted_at IS NULL), posee estatus Activo (STAT-001) y pertenece a un
+    módulo rector activo (is_active = True).
+    """
+    from app.models.training_module_model import TrainingModule
+
+    if isinstance(training_id, bool) or training_id is None:
+        return None
+    try:
+        parsed_id = int(training_id)
+    except (TypeError, ValueError):
+        return None
+    if parsed_id <= 0:
+        return None
+
+    return (
+        Training.query
+        .join(Status, Training.status_id == Status.id)
+        .join(TrainingModule, Training.training_module_id == TrainingModule.id)
+        .filter(
+            Training.id == parsed_id,
+            Training.deleted_at.is_(None),
+            Status.status_code == 'STAT-001',
+            TrainingModule.is_active.is_(True),
+        )
+        .first()
+    )
+
+
 def create_training_request(user_id: int, training_id: int, description: str) -> tuple[bool, str, int]:
     """
     Registra una nueva solicitud (Wizard US-34) de forma transaccional.
-    Valida la existencia del usuario, asociación institucional y duplicidad.
+    Valida la existencia del usuario, asociación institucional, vigencia del tema formativo
+    (STAT-001, no eliminado y módulo activo) y duplicidad.
     Tras guardar, compila el Ticket PDF y dispara el correo asíncrono.
     """
     user = User.query.get(user_id)
@@ -271,8 +303,14 @@ def create_training_request(user_id: int, training_id: int, description: str) ->
     # (Cierra la brecha entre check_request_duplicity por institution_id y el índice uq_request_anti_duplicidad)
     db.session.query(Institution.id).filter(Institution.id == institution_id).with_for_update().first()
 
+    # 1a. Validación de vigencia del tema formativo (STAT-001, deleted_at IS NULL y módulo activo)
+    active_training = get_active_training_for_request(training_id)
+    if not active_training:
+        db.session.rollback()
+        return False, "El tema formativo seleccionado no está disponible o se encuentra inactivo. Por favor, seleccione un tema activo.", 0
+
     # 1b. Validación anti-duplicidad (Institucional) bajo bloqueo
-    duplicity_check = check_request_duplicity(institution_id, training_id)
+    duplicity_check = check_request_duplicity(institution_id, active_training.id)
     
     if duplicity_check.get("is_duplicate"):
         db.session.rollback()
@@ -281,6 +319,7 @@ def create_training_request(user_id: int, training_id: int, description: str) ->
     # 2. Buscar Estatus inicial 'Nuevo' (STAT-003)
     status_new = Status.query.filter_by(status_code='STAT-003').first()
     if not status_new:
+        db.session.rollback()
         return False, "Error interno de sistema: Código de estado inicial no encontrado.", 0
         
     # 3. Transacción atómica

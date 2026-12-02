@@ -236,24 +236,26 @@ def submit_new_request():
     """
     from flask import request, jsonify
     from app.requests.forms import NewRequestWizardForm
-    from app.requests.services import create_training_request
-    from app.models.training_model import Training
+    from app.requests.services import create_training_request, get_active_training_for_request
 
     data = request.get_json() or {}
     
     # Instanciamos WTForms omitiendo CSRF nativo del formulario (Se asume validación global por CSRFProtect)
     form = NewRequestWizardForm(data=data, meta={'csrf': False})
     
-    # Validamos contra la Base de Datos inyectando el choice dinámicamente si existe.
+    # Validamos contra la Base de Datos inyectando el choice dinámicamente solo si el tema
+    # existe, está activo (STAT-001), no fue eliminado (deleted_at IS NULL) y su módulo está activo.
     submitted_id = data.get('training_id')
-    if submitted_id:
-        training = Training.query.get(submitted_id)
-        if training:
-            form.training_id.choices = [(training.id, training.name)]
-        else:
-            form.training_id.choices = []
+    training = get_active_training_for_request(submitted_id) if submitted_id not in (None, '') else None
+    if training:
+        form.training_id.choices = [(training.id, training.name)]
     else:
         form.training_id.choices = []
+        if submitted_id not in (None, ''):
+            return jsonify({
+                'success': False,
+                'message': 'El tema formativo seleccionado no está disponible o se encuentra inactivo. Por favor, seleccione un tema activo.'
+            }), 400
     
     if not form.validate():
         # Extraer el primer error de validación
