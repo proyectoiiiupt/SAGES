@@ -167,6 +167,15 @@ def delegated_register():
         flash('La institución asociada a esta invitación no se encuentra activa o disponible para nuevos registros.', 'danger')
         return redirect(url_for('pre_registration.register'))
 
+    try:
+        position_id = int(payload.get('position_id'))
+    except (TypeError, ValueError):
+        position_id = None
+
+    if not position_id or not services.is_school_position_id(position_id):
+        flash('El cargo asociado a esta invitación no es válido o no está disponible para el registro institucional.', 'danger')
+        return redirect(url_for('pre_registration.register'))
+
     token_email = str(payload.get('email') or '').strip().lower()
     token_cedula = str(payload.get('identification_number') or '').strip()
     if not token_email or not token_cedula:
@@ -250,9 +259,12 @@ def validate_plantel():
         if status_code == 'STAT-008' or getattr(inst, 'status_id', None) == 8:
             # Si fue rechazada previamente y no tiene personal activo, está disponible para nuevo registro
             from app.models.institutional_staff_model import InstitutionalStaff
-            has_active = InstitutionalStaff.query.filter(
+            from app.models.status_model import Status
+            has_active = InstitutionalStaff.query.join(
+                Status, InstitutionalStaff.status_id == Status.id
+            ).filter(
                 InstitutionalStaff.institution_id == inst.id,
-                InstitutionalStaff.status_id.in_([1, 4, 6])
+                Status.status_code.in_(['STAT-001', 'STAT-004', 'STAT-006'])
             ).first()
             if not has_active:
                 return jsonify({'available': True, 'plantel_code': clean_code}), 200

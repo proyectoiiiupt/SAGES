@@ -240,14 +240,17 @@ def is_plantel_code_available(plantel_code: str) -> bool:
     """
     from app.models.institution_model import Institution
     from app.models.institutional_staff_model import InstitutionalStaff
+    from app.models.status_model import Status
     inst = Institution.query.filter_by(plantel_code=plantel_code).first()
     if not inst:
         return True
     status_code = getattr(inst.status, 'status_code', None)
     if status_code == 'STAT-008' or getattr(inst, 'status_id', None) == 8:
-        active_staff = InstitutionalStaff.query.filter(
+        active_staff = InstitutionalStaff.query.join(
+            Status, InstitutionalStaff.status_id == Status.id
+        ).filter(
             InstitutionalStaff.institution_id == inst.id,
-            InstitutionalStaff.status_id.in_([1, 4, 6])
+            Status.status_code.in_(['STAT-001', 'STAT-004', 'STAT-006'])
         ).first()
         if not active_staff:
             return True
