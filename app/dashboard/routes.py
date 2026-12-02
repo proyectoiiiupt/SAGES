@@ -70,14 +70,28 @@ def audit_view():
     """
     Vista ampliada de la tabla de bitácora/auditoría (US-25-binnacle-table).
     """
+    from math import ceil
     from app.binnacle.types import AuditModule, AuditAction, MODULE_ACTIONS_MAP
+    from app.models.binnacle_model import Binnacle
     from app.utils.timezone import get_caracas_today
     logs = get_audit_logs(limit=15)
+    try:
+        total_logs = Binnacle.query.count()
+    except Exception:
+        current_app.logger.exception("Error al contar registros de bitácora para paginación inicial")
+        total_logs = len(logs)
+    initial_pagination = {
+        'total': total_logs,
+        'pages': ceil(total_logs / 15) if total_logs > 0 else 0,
+        'current_page': 1,
+        'item_count': len(logs),
+    }
     audit_modules = [m.value for m in AuditModule if m != AuditModule.SERVICES]
     audit_actions = [a.value for a in AuditAction]
     return render_template(
         'dashboard/audit_log.html',
         logs=logs,
+        initial_pagination=initial_pagination,
         audit_modules=audit_modules,
         audit_actions=audit_actions,
         module_actions_map=MODULE_ACTIONS_MAP,

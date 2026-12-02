@@ -1022,8 +1022,19 @@
         });
     }
 
+    const INITIAL_PAGINATION = {{ initial_pagination | default(none) | tojson }};
+
     document.addEventListener("DOMContentLoaded", () => {
-        recargarTablaMaestra(1);
+        if (INITIAL_PAGINATION) {
+            renderizarPaginacion(
+                INITIAL_PAGINATION.current_page,
+                INITIAL_PAGINATION.pages,
+                INITIAL_PAGINATION.total,
+                INITIAL_PAGINATION.item_count
+            );
+        } else {
+            recargarTablaMaestra(1);
+        }
     });
 </script>
 {% endblock %}

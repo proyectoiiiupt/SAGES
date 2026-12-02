@@ -85,14 +85,17 @@ def get_dashboard_indicators(user):
     )
 
     try:
-        # 2. Consultar Solicitudes con sus relaciones geográficas y de estatus
-        req_query = db.session.query(
-            Request.id,
-            Status.status_code,
-            Status.status_name,
-            State.id.label('state_id'),
-            State.name.label('state_name')
-        ).join(Request.status)\
+        # 2. Agregación SQL directa de solicitudes (evita cargar toda la tabla en RAM)
+        # STAT-007: Completado (Atendida) | STAT-003/STAT-004: Nuevas y Pendientes
+        # STAT-006: En proceso | STAT-005: Planificada
+        agg_query = db.session.query(
+            func.count(Request.id).label('total_requests'),
+            func.count(case((Status.status_code == 'STAT-007', Request.id))).label('completed_count'),
+            func.count(case((Status.status_code.in_(['STAT-003', 'STAT-004']), Request.id))).label('pending_count'),
+            func.count(case((Status.status_code == 'STAT-006', Request.id))).label('in_process_count'),
+            func.count(case((Status.status_code == 'STAT-005', Request.id))).label('planned_count'),
+        ).select_from(Request)\
+         .join(Request.status)\
          .join(Request.institutional_staff)\
          .join(InstitutionalStaff.institution)\
          .join(Institution.parish)\
@@ -100,54 +103,14 @@ def get_dashboard_indicators(user):
          .join(Municipality.state)
 
         if state_id:
-            req_query = req_query.filter(State.id == state_id)
+            agg_query = agg_query.filter(State.id == state_id)
 
-        all_requests = req_query.all()
-        total_requests = len(all_requests)
-
-        # Códigos de estatus para atención y pendientes
-        # STAT-007: Completado (Atendida)
-        # STAT-004: Pendiente
-        # STAT-003: Nuevo
-        # STAT-006: En proceso
-        # STAT-005: Planificada
-        completed_count = 0
-        pending_count = 0
-        in_process_count = 0
-        new_count = 0
-        planned_count = 0
-
-        # Agrupación por estado para el resumen de jurisdicción
-        state_distribution = {}
-
-        for req in all_requests:
-            code = req.status_code
-            s_name = req.state_name
-
-            if s_name not in state_distribution:
-                state_distribution[s_name] = {
-                    'state_name': s_name,
-                    'total': 0,
-                    'attended': 0,
-                    'pending': 0,
-                    'in_process': 0
-                }
-            state_distribution[s_name]['total'] += 1
-
-            if code == 'STAT-007':
-                completed_count += 1
-                state_distribution[s_name]['attended'] += 1
-            elif code == 'STAT-004':
-                pending_count += 1
-                state_distribution[s_name]['pending'] += 1
-            elif code == 'STAT-006':
-                in_process_count += 1
-                state_distribution[s_name]['in_process'] += 1
-            elif code == 'STAT-003':
-                new_count += 1
-                state_distribution[s_name]['pending'] += 1
-            elif code == 'STAT-005':
-                planned_count += 1
+        agg_row = agg_query.first()
+        total_requests = int(agg_row.total_requests or 0) if agg_row else 0
+        completed_count = int(agg_row.completed_count or 0) if agg_row else 0
+        total_pending = int(agg_row.pending_count or 0) if agg_row else 0
+        in_process_count = int(agg_row.in_process_count or 0) if agg_row else 0
+        planned_count = int(agg_row.planned_count or 0) if agg_row else 0
 
         # Tasa de Resolución (Completadas / Total)
         if total_requests > 0:
@@ -157,9 +120,6 @@ def get_dashboard_indicators(user):
 
         # Solicitudes atendidas totales (completadas)
         attended_requests = completed_count
-
-        # Total de solicitudes pendientes (Pendientes + Nuevas)
-        total_pending = pending_count + new_count
 
         # 3. Usuarios Activos (STAT-001)
         active_status = Status.query.filter_by(status_code='STAT-001').first()
@@ -195,9 +155,6 @@ def get_dashboard_indicators(user):
             if active_users_count == 0:
                 active_users_count = User.query.filter_by(status_id=active_status_id).count()
 
-        # Convertir distribución geográfica a lista ordenada
-        jurisdiction_list = sorted(list(state_distribution.values()), key=lambda x: x['total'], reverse=True)
-
         return {
             'total_requests': total_requests,
             'active_users': active_users_count,
@@ -209,7 +166,7 @@ def get_dashboard_indicators(user):
             'jurisdiction_label': jurisdiction_label,
             'is_super_admin': is_super_admin,
             'user_state': user_state_info,
-            'jurisdiction_summary': jurisdiction_list
+            'jurisdiction_summary': []
         }
 
     except Exception as e:
