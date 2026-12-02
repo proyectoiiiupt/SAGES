@@ -17,7 +17,7 @@ def api_unread_count():
 @login_required
 @limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def api_dropdown():
-    limit = request.args.get('limit', 3, type=int)
+    limit = min(max(1, request.args.get('limit', 3, type=int)), 50)
     notifications = Notification.query.filter_by(
         user_id=current_user.id
     ).order_by(Notification.created_at.desc()).limit(limit).all()
@@ -72,8 +72,10 @@ def api_mark_all_read():
 @login_required
 @limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def history():
-    page = request.args.get('page', 1, type=int)
+    page = max(1, request.args.get('page', 1, type=int))
     filter_type = request.args.get('filter', 'all')
+    if filter_type not in {'all', 'unread', 'critical'}:
+        filter_type = 'all'
     
     # Store the actual referrer if it's outside the notifications module and is same-origin
     ref = request.referrer
