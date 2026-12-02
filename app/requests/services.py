@@ -2566,7 +2566,7 @@ def demand_delay_response(request_id: int, super_admin_user) -> tuple[bool, str,
     """
     Registra la exigencia formal al operador responsable por vulneración del ANS.
     Bloqueado estrictamente a una sola exigencia por solicitud para evitar spam.
-    Sin despacho de bitácora ni notificaciones automáticas conforme a directriz.
+    Registra trazabilidad en expediente, auditoría en bitácora, notificación in-app y correo de intimación ANS.
     """
     from app.models.request_tracking_model import RequestTracking
 
@@ -2641,13 +2641,14 @@ def demand_delay_response(request_id: int, super_admin_user) -> tuple[bool, str,
         import logging
         logging.getLogger(__name__).warning(f"No se pudo registrar bitácora en demand_delay_response: {audit_err}")
 
+    inst_name = (
+        req.institutional_staff.institution.institution_name
+        if (req.institutional_staff and req.institutional_staff.institution)
+        else "Institución"
+    )
+
     # Notificación In-App: Reclamo de atención por vencimiento de SLA
     try:
-        inst_name = (
-            req.institutional_staff.institution.institution_name
-            if (req.institutional_staff and req.institutional_staff.institution)
-            else "Institución"
-        )
         context_data = {
             "institution_name": inst_name,
             "request_code": req.request_code,
@@ -2680,6 +2681,106 @@ def demand_delay_response(request_id: int, super_admin_user) -> tuple[bool, str,
     except Exception as notif_err:
         import logging
         logging.getLogger(__name__).warning(f"No se pudo emitir notificación REQUEST_SLA_DEMAND: {notif_err}")
+
+    # Despacho de correo de intimación ANS (SLA)
+    try:
+        import logging
+        from app.utils.email_utils import send_delay_demand_email
+
+        logger = logging.getLogger(__name__)
+        phase_name = (
+            req.status.status_name
+            if (req.status and req.status.status_name)
+            else ("Atención Inicial" if status_code == "STAT-003" else "Ejecución / Planificación")
+        )
+        if is_delayed:
+            elapsed_hours = max(0, int((now_dt - created_at).total_seconds() // 3600))
+            if elapsed_hours >= 24:
+                delay_info = f"{elapsed_hours // 24} día(s) desde radicación (plazo ANS vencido)"
+            else:
+                delay_info = f"{elapsed_hours} hora(s) desde radicación (plazo ANS vencido)"
+        else:
+            delay_info = "Requerimiento directo de supervisión nacional"
+
+        recipients: list[tuple[str, str]] = []
+        seen_emails: set[str] = set()
+
+        if req.attended_by_id and req.attended_by:
+            email = (
+                (req.attended_by.person.email or "").strip()
+                if req.attended_by.person
+                else ""
+            )
+            if "@" in email:
+                recipient_name = getattr(req.attended_by, "full_name", None) or req.attended_by.user_name
+                seen_emails.add(email.lower())
+                recipients.append((email, recipient_name))
+            else:
+                logger.warning(
+                    f"Operador asignado (user_id={req.attended_by_id}) sin correo válido para exigencia ANS {req.request_code}"
+                )
+        elif not req.attended_by_id:
+            target_state_id = _get_request_state_id(req)
+            if target_state_id is None:
+                logger.warning(
+                    f"No se pudo determinar state_id para solicitud sin asignar {req.request_code}; se omite despacho de correo a state_admin."
+                )
+            else:
+                active_status = Status.query.filter_by(status_code='STAT-001').first()
+                if active_status is not None:
+                    from app.models.person_model import Person
+                    from app.models.role_model import Role
+                    from app.models.role_user_model import RoleUser
+                    from app.models.company_staff_model import CompanyStaff
+                    from app.models.place_model import Place
+
+                    state_admins = (
+                        db.session.query(User)
+                        .options(joinedload(User.person))
+                        .join(RoleUser, User.id == RoleUser.user_id)
+                        .join(Role, Role.id == RoleUser.role_id)
+                        .join(Person, User.person_id == Person.id)
+                        .join(CompanyStaff, Person.id == CompanyStaff.person_id)
+                        .join(Place, CompanyStaff.place_id == Place.id)
+                        .join(Parish, Place.parish_id == Parish.id)
+                        .join(Municipality, Parish.municipality_id == Municipality.id)
+                        .filter(
+                            func.lower(Role.name) == 'state_admin',
+                            User.status_id == active_status.id,
+                            CompanyStaff.status_id == active_status.id,
+                            Municipality.state_id == target_state_id,
+                        )
+                        .distinct()
+                        .all()
+                    )
+                    for admin in state_admins:
+                        email = (admin.person.email or "").strip() if admin.person else ""
+                        if "@" not in email:
+                            continue
+                        email_key = email.lower()
+                        if email_key in seen_emails:
+                            continue
+                        seen_emails.add(email_key)
+                        recipient_name = getattr(admin, "full_name", None) or admin.user_name
+                        recipients.append((email, recipient_name))
+
+        for to_email, recipient_name in recipients:
+            try:
+                send_delay_demand_email(
+                    to_email=to_email,
+                    recipient_name=recipient_name,
+                    request_code=req.request_code,
+                    institution_name=inst_name,
+                    delay_info=delay_info,
+                    phase_name=phase_name,
+                )
+            except Exception as send_err:
+                logger.warning(
+                    f"No se pudo enviar correo send_delay_demand_email a {to_email} ({req.request_code}): {send_err}"
+                )
+    except Exception as email_err:
+        import logging
+        logging.getLogger(__name__).warning(f"No se pudo despachar correo send_delay_demand_email: {email_err}")
 
     return True, "Exigencia formal registrada exitosamente en el expediente.", 200
 

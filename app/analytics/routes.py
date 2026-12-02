@@ -1,4 +1,3 @@
-import json
 import re
 from flask import render_template, flash, jsonify, request, redirect, url_for, send_file, current_app
 from flask_login import login_required, current_user
@@ -105,8 +104,6 @@ def index():
         return render_template(
             'analytics/index.html',
             metrics=metrics,
-            # Se serializa a JSON para inicialización segura en Chart.js sin llamadas adicionales
-            metrics_json=json.dumps(metrics)
         )
     except Exception as e:
         current_app.logger.error(f"[ERROR analytics.index]: {e}", exc_info=True)
@@ -122,7 +119,6 @@ def index():
                 'lines': {'labels': [], 'aprobadas': [], 'en_proceso': [], 'pendientes': []},
                 'bars': {'labels': [], 'data': []}
             },
-            metrics_json=json.dumps({})
         )
 
 @analytics_bp.route('/indicadores', methods=['GET'])
@@ -138,7 +134,7 @@ def indicators_view():
         return render_template(
             'analytics/indicators.html',
             ctx=context,
-            initial_data_json=json.dumps(context['initial_data']),
+            initial_data=context['initial_data'],
             current_month=get_caracas_today().month,
         )
     except Exception as e:

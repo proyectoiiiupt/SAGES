@@ -249,7 +249,7 @@
 
 <!-- Carga del payload serializado y lógica de inicialización -->
 <script id="analytics-data-payload" type="application/json">
-    {{ metrics_json | safe }}
+    {{ metrics | tojson }}
 </script>
 <script src="{{ url_for('static', filename='JS/analytics_dashboard.js') }}"></script>
 {% endblock %}

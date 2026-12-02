@@ -199,7 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     html: `
                         <div style="text-align: left; font-size: 0.92rem; color: #475569; line-height: 1.5;">
                             <p style="margin-bottom: 8px;">Se emitirá un <strong>requerimiento institucional urgente</strong> para la atención del plantel <strong style="color: #0f172a;">${instName}</strong>.</p>
-                            <p style="margin-bottom: 0;">Esta acción despachará una notificación con severidad <span style="color: #dc2626; font-weight: 700;">CRÍTICA (DANGER)</span> a la campana del funcionario, enviará un correo electrónico formal de intimación y asentará la traza en la bitácora de auditoría.</p>
+                            <p style="margin-bottom: 0;">Esta acción emitirá una notificación con severidad <span style="color: #dc2626; font-weight: 700;">CRÍTICA</span> al funcionario y enviará un correo electrónico formal de intimación.</p>
                         </div>
                     `,
                     icon: 'warning',

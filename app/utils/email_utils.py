@@ -851,106 +851,102 @@ def send_delay_demand_email(
     Despacha un correo formal de intimación institucional por vencimiento de plazos normativos ANS (SLA).
     Se ejecuta de forma asíncrona mediante el ThreadPoolExecutor centralizado.
     """
+    import html
+    clean_to_email = to_email.strip().lower() if to_email else ""
+    safe_recipient = html.escape(str(recipient_name or ''))
+    safe_code = html.escape(str(request_code or ''))
+    safe_institution = html.escape(str(institution_name or ''))
+    safe_phase = html.escape(str(phase_name or ''))
+    safe_delay = html.escape(str(delay_info or ''))
+
     subject = f"[URGENTE] Exigencia de Respuesta ANS - Trámite {request_code}"
+    safe_subject = html.escape(subject)
+    logo_html = get_logo_html()
 
-    text_content = f"""
-SAGES - CORPOELEC
-SISTEMA AUTOMATIZADO DE GESTIÓN PARA LA EFICIENCIA SOCIAL
+    text_content = (
+        f"SAGES - CORPOELEC\n"
+        f"SISTEMA AUTOMATIZADO DE GESTIÓN PARA LA EFICIENCIA SOCIAL\n\n"
+        f"REQUERIMIENTO FORMAL DE RESPUESTA ANS\n"
+        f"EXIGENCIA FORMAL DE JUSTIFICACIÓN DE RETRASO\n\n"
+        f"Estimado/a {recipient_name},\n\n"
+        f"La Gerencia General (Super Administrador), en ejercicio de sus funciones de fiscalización y auditoría del Acuerdo de Nivel de Servicio (ANS / SLA), ha detectado que el siguiente expediente formativo requiere justificación operativa inmediata:\n\n"
+        f"- Expediente: {request_code}\n"
+        f"- Plantel Educativo: {institution_name}\n"
+        f"- Fase en Mora: {phase_name}\n"
+        f"- Demora Acumulada: {delay_info}\n\n"
+        f"Instrucción Inmediata: Debe ingresar a la consola de gestión de solicitudes en SAGES y consignar el motivo oficial del retraso o programar la acción operativa pendiente.\n\n"
+        f"* Este requerimiento ha quedado registrado en la bitácora de trazabilidad del expediente y en la bitácora de auditoría institucional. No responda a este correo.\n\n"
+        f"© {datetime.now().year} SAGES — CORPOELEC. Todos los derechos reservados."
+    )
 
-REQUERIMIENTO INSTITUCIONAL URGENTE
-EXIGENCIA FORMAL DE JUSTIFICACIÓN DE RETRASO
-
-Estimado(a) {recipient_name}:
-
-La Gerencia General (Super Administrador), en ejercicio de sus funciones de fiscalización y auditoría del Acuerdo de Nivel de Servicio (ANS / SLA), ha detectado que el siguiente expediente formativo se encuentra en mora y ha vulnerado los tiempos normativos institucionales de CORPOELEC:
-
-- Código de Trámite: {request_code}
-- Institución Educativa: {institution_name}
-- Fase Operativa: {phase_name}
-- Tiempo de Mora Detectado: {delay_info}
-
-Por tal motivo, se le intima a ingresar de manera INMEDIATA a la plataforma SAGES y consignar el descargo operativo y justificación técnica correspondiente para la regularización del caso.
-
-Este mensaje fue generado automáticamente por la Gerencia de Auditoría y Fiscalización SLA.
-© {datetime.now().year} SAGES - CORPOELEC. Todos los derechos reservados.
-"""
-
-    html_content = f"""
-    <!DOCTYPE html>
+    html_content = f"""<!DOCTYPE html>
     <html lang="es">
     <head>
         <meta charset="UTF-8">
-        <title>Exigencia de Respuesta ANS - SAGES</title>
+        <title>{safe_subject}</title>
     </head>
-    <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6; margin: 0; padding: 0;">
-        <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.06); overflow: hidden; border: 1px solid #fee2e2;">
-            <!-- Cabecera Institucional Roja -->
+    <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f9fafb; color: #1f2937;">
+        <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; margin: 20px auto; background-color: #ffffff; border-radius: 16px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); border: 1px solid #e5e7eb; overflow: hidden;">
             <tr>
-                <td align="center" style="background: linear-gradient(135deg, #991b1b 0%, #b91c1c 100%); padding: 30px 20px;">
-                    <span style="display: inline-block; background-color: rgba(255,255,255,0.2); color: #ffffff; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; padding: 4px 12px; border-radius: 20px; text-transform: uppercase; margin-bottom: 10px;">
-                        AUDITORÍA NACIONAL SLA
-                    </span>
-                    <h1 style="color: #ffffff; font-size: 22px; margin: 0; font-weight: 700; letter-spacing: -0.5px;">
-                        REQUERIMIENTO FORMAL DE RESPUESTA
-                    </h1>
-                    <p style="color: #fecaca; font-size: 13px; margin: 8px 0 0 0;">
-                        Vencimiento de Acuerdo de Nivel de Servicio (ANS)
-                    </p>
+                <td style="height: 6px; background: linear-gradient(90deg, #dc2626 0%, #f97316 100%);"></td>
+            </tr>
+            <tr>
+                <td align="center" style="padding: 40px 20px 20px 20px;">
+                    {logo_html}
+                    <h1 style="font-size: 15px; color: #4b5563; margin: 0 0 25px 0; line-height: 1.5;">Sistema de Gestión de Solicitudes de Formación</h1>
                 </td>
             </tr>
-
-            <!-- Contenido Principal -->
             <tr>
-                <td style="padding: 35px 35px 20px 35px;">
-                    <p style="font-size: 15px; color: #1f2937; margin: 0 0 16px 0;">
-                        Estimado(a) <strong>{recipient_name}</strong>,
+                <td style="padding: 0 40px;">
+                    <h2 style="font-size: 22px; font-weight: 700; color: #dc2626; margin: 10px 0 20px 0; text-transform: uppercase; letter-spacing: 0.5px; text-align: center;">REQUERIMIENTO FORMAL DE RESPUESTA ANS</h2>
+
+                    <p style="font-size: 15px; color: #4b5563; margin: 0 0 12px 0; line-height: 1.5; text-align: left;">
+                        Estimado/a <strong>{safe_recipient}</strong>,
                     </p>
-                    <p style="font-size: 14px; color: #4b5563; line-height: 1.6; margin: 0 0 24px 0;">
-                        La Gerencia General, mediante el módulo de fiscalización de solicitudes de <strong>SAGES</strong>, ha emitido una <strong style="color: #991b1b;">exigencia formal e inmediata de justificación operativa</strong> debido al vencimiento de los plazos reglamentarios de atención para el siguiente trámite:
+                    <p style="font-size: 15px; color: #4b5563; margin: 0 0 20px 0; line-height: 1.6; text-align: left;">
+                        La Gerencia General, mediante el módulo de fiscalización de solicitudes de <strong>SAGES</strong>, ha emitido una <strong style="color: #991b1b;">exigencia formal e inmediata de justificación operativa</strong> debido al vencimiento de los plazos reglamentarios de atención (ANS / SLA) para el siguiente trámite:
                     </p>
 
-                    <!-- Tarjeta con Resumen del Trámite -->
-                    <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; margin-bottom: 25px;">
-                        <tr>
-                            <td style="padding: 16px 20px;">
-                                <table width="100%" cellpadding="4" cellspacing="0" style="font-size: 13px;">
-                                    <tr>
-                                        <td style="color: #7f1d1d; font-weight: 600; width: 40%;">Expediente:</td>
-                                        <td style="color: #111827; font-weight: 700;">{request_code}</td>
-                                    </tr>
-                                    <tr>
-                                        <td style="color: #7f1d1d; font-weight: 600;">Plantel Educativo:</td>
-                                        <td style="color: #111827;">{institution_name}</td>
-                                    </tr>
-                                    <tr>
-                                        <td style="color: #7f1d1d; font-weight: 600;">Fase en Mora:</td>
-                                        <td style="color: #111827;">{phase_name}</td>
-                                    </tr>
-                                    <tr>
-                                        <td style="color: #7f1d1d; font-weight: 600;">Demora Acumulada:</td>
-                                        <td style="color: #b91c1c; font-weight: 700;">{delay_info}</td>
-                                    </tr>
-                                </table>
-                            </td>
-                        </tr>
-                    </table>
+                    <!-- Tarjeta con Resumen del Trámite (Estilo Homogéneo) -->
+                    <div style="background-color: #f3f4f6; border-radius: 8px; padding: 16px 20px; margin: 0 0 20px 0; text-align: left;">
+                        <table width="100%" cellpadding="4" cellspacing="0" style="font-size: 14px;">
+                            <tr>
+                                <td style="color: #4b5563; font-weight: 600; width: 38%;">Expediente:</td>
+                                <td style="color: #1c3d73; font-weight: 700;">{safe_code}</td>
+                            </tr>
+                            <tr>
+                                <td style="color: #4b5563; font-weight: 600;">Plantel Educativo:</td>
+                                <td style="color: #1f2937;">{safe_institution}</td>
+                            </tr>
+                            <tr>
+                                <td style="color: #4b5563; font-weight: 600;">Fase en Mora:</td>
+                                <td style="color: #1f2937;">{safe_phase}</td>
+                            </tr>
+                            <tr>
+                                <td style="color: #4b5563; font-weight: 600;">Demora Acumulada:</td>
+                                <td style="color: #dc2626; font-weight: 700;">{safe_delay}</td>
+                            </tr>
+                        </table>
+                    </div>
 
-                    <div style="background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 4px; margin-bottom: 25px;">
-                        <p style="font-size: 13px; color: #92400e; margin: 0; line-height: 1.5;">
-                            <strong>Instrucción Inmediata:</strong> Debe ingresar a la consola de gestión de solicitudes en SAGES y consignar el motivo oficial del retraso o programar la acción operativa pendiente.
+                    <!-- Recuadro Destacado de Instrucción Inmediata -->
+                    <div style="background-color: #fef2f2; border-left: 4px solid #ef4444; border-radius: 4px; padding: 12px 16px; margin: 0 0 20px 0; text-align: left;">
+                        <strong style="color: #991b1b; font-size: 13px;">Instrucción Inmediata:</strong>
+                        <p style="margin: 6px 0 0 0; color: #7f1d1d; font-size: 14px; line-height: 1.5;">
+                            Debe ingresar a la consola de gestión de solicitudes en SAGES y consignar el motivo oficial del retraso o programar la acción operativa pendiente.
                         </p>
                     </div>
 
-                    <p style="font-size: 12px; color: #6b7280; line-height: 1.5; margin: 0;">
-                        * Este requerimiento ha quedado registrado con severidad <strong>CRÍTICA</strong> en la bitácora transversal de trazabilidad del expediente y en la bitácora de auditoría forense institucional.
+                    <hr style="border: 0; border-top: 1px solid #e5e7eb; margin: 25px 0 20px 0;">
+
+                    <p style="font-size: 12px; color: #9ca3af; line-height: 1.6; margin: 0 0 30px 0; text-align: left;">
+                        * Este requerimiento ha quedado registrado con severidad crítica en la bitácora de trazabilidad del expediente y en la bitácora de auditoría institucional. No responda a este correo.
                     </p>
                 </td>
             </tr>
-
-            <!-- Pie de Página -->
             <tr>
                 <td align="center" style="background-color: #f9fafb; padding: 20px; font-size: 11px; color: #9ca3af; border-top: 1px solid #e5e7eb;">
-                    &copy; {datetime.now().year} SAGES - CORPOELEC. Todos los derechos reservados.
+                    &copy; {datetime.now().year} SAGES &mdash; CORPOELEC. Todos los derechos reservados.
                 </td>
             </tr>
         </table>
@@ -959,10 +955,12 @@ Este mensaje fue generado automáticamente por la Gerencia de Auditoría y Fisca
     """
 
     return dispatch_email(
-        to_email,
+        clean_to_email,
         subject,
         html_content,
         text_content,
+        audit_module=AuditModule.REQUESTS.value,
+        audit_action=AuditAction.EXIGENCIA_RESPUESTA_ANS.value,
     )
 
 

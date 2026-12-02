@@ -393,7 +393,7 @@
 
 <!-- Carga del payload inicial seguro -->
 <script id="indicators-initial-payload" type="application/json">
-    {{ initial_data_json | safe }}
+    {{ initial_data | tojson }}
 </script>
 <script src="{{ url_for('static', filename='JS/analytics_indicators.js') }}"></script>
 {% endblock %}
