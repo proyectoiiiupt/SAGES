@@ -1146,21 +1146,50 @@ def serve_request_evidence(evidence_id):
     if error_msg:
         abort(status_code, description=error_msg)
 
+    import os
+    import re as _re
+    import unicodedata
+
     safe_dir, safe_file, mimetype, original_name = res
     download_requested = request.args.get('download', '0') in ('1', 'true', 'yes')
+
+    def _sanitize_download_name(raw_val: str) -> tuple[str, str]:
+        cleaned_raw = str(raw_val or '').replace('\r', '').replace('\n', '').replace('\x00', '').strip()
+        base_part, ext_part = os.path.splitext(cleaned_raw)
+        norm_base = unicodedata.normalize('NFKD', base_part).encode('ASCII', 'ignore').decode('ASCII')
+        clean_base = _re.sub(r'[^a-zA-Z0-9._-]+', '_', norm_base).strip('._-')[:100]
+        norm_ext = unicodedata.normalize('NFKD', ext_part).encode('ASCII', 'ignore').decode('ASCII')
+        clean_ext = _re.sub(r'[^a-zA-Z0-9.]', '', norm_ext)[:12]
+        if clean_ext and not clean_ext.startswith('.'):
+            clean_ext = f'.{clean_ext}'
+        if clean_ext == '.':
+            clean_ext = ''
+        return clean_base, clean_ext
+
+    clean_base, clean_ext = _sanitize_download_name(original_name)
+    if clean_base:
+        safe_download_name = f"{clean_base}{clean_ext}"
+    elif clean_ext:
+        safe_download_name = f"evidencia{clean_ext}"
+    else:
+        fb_base, fb_ext = _sanitize_download_name(safe_file)
+        if fb_base:
+            safe_download_name = f"{fb_base}{fb_ext}"
+        elif fb_ext:
+            safe_download_name = f"evidencia{fb_ext}"
+        else:
+            safe_download_name = "evidencia"
 
     response = send_from_directory(
         safe_dir,
         safe_file,
         mimetype=mimetype,
         as_attachment=download_requested,
-        download_name=original_name
+        download_name=safe_download_name
     )
 
-    # Encabezados de seguridad adicionales
+    # Encabezados de seguridad adicionales (Werkzeug genera Content-Disposition inline/attachment seguro)
     response.headers['X-Content-Type-Options'] = 'nosniff'
-    if not download_requested:
-        response.headers['Content-Disposition'] = f'inline; filename="{original_name}"'
 
     return response
 
