@@ -9,7 +9,7 @@
 {% set steps = tracking_steps if tracking_steps is defined else (ctx.tracking_steps if ctx is defined and ctx.tracking_steps is defined else (req.timeline_steps if req is defined and req.timeline_steps is defined else [])) %}
 {% set current_req = req if req is defined else (ctx.req if ctx is defined and ctx.req is defined else None) %}
 {% set current_request_id = current_req.id if current_req else (req_id if req_id is defined else 0) %}
-{% set is_archived = current_req.historical or (current_req.status and current_req.status.status_code == 'STAT-009') if current_req else False %}
+{% set is_archived = current_req.historical or (current_req.status and current_req.status.status_code in ('STAT-007', 'STAT-008', 'STAT-009')) if current_req else False %}
 
 <div class="card tracking-timeline-card" {% if hide_header %}style="border: none; box-shadow: none; margin-bottom: 0; background: transparent;"{% endif %}>
     {% if not hide_header %}
@@ -134,7 +134,13 @@
                 <line x1="12" y1="8" x2="12" y2="12"></line>
                 <line x1="12" y1="16" x2="12.01" y2="16"></line>
             </svg>
+            {% if is_archived %}
             <span>Expediente cerrado: La bitácora se encuentra en modo histórico de solo lectura.</span>
+            {% elif is_super_admin is defined and is_super_admin %}
+            <span>Modo supervisión: La bitácora se encuentra en modo de solo lectura.</span>
+            {% else %}
+            <span>Modo consulta: para registrar notas ingrese al Espacio de Trabajo Activo.</span>
+            {% endif %}
         </div>
         {% endif %}
     </div>
