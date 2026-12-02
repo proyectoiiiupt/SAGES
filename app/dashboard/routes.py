@@ -4,6 +4,7 @@ Controla la visualización de los indicadores y métricas del sistema.
 """
 from flask import render_template, flash, current_app
 from flask_login import login_required, current_user
+from flask_limiter.errors import RateLimitExceeded
 from app.dashboard import dashboard_bp
 from app.dashboard.services import get_dashboard_indicators, get_audit_logs
 from app.decorators import role_required, check_permissions
@@ -15,11 +16,23 @@ from app.extensions import limiter
 from app.models import Request, Training
 
 
+@dashboard_bp.errorhandler(RateLimitExceeded)
+def handle_dashboard_rate_limit(e):
+    """Retorna respuesta JSON uniforme (HTTP 429) ante exceso de consultas en el módulo."""
+    msg = 'Demasiadas consultas al panel administrativo. Espere un minuto.'
+    return jsonify({
+        'success': False,
+        'error': msg,
+        'message': msg
+    }), 429
+
+
 @dashboard_bp.route('/', methods=['GET'], strict_slashes=False)
 @dashboard_bp.route('', methods=['GET'], strict_slashes=False)
 @login_required
 @role_required('super_admin')
 @check_permissions('view_admin_panel')
+@limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def index():
     """
     Vista principal del Panel Administrativo (Dashboard).
@@ -85,6 +98,7 @@ from app.dashboard.services import (
 @login_required
 @role_required('super_admin')
 @check_permissions('view_admin_panel')
+@limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def api_map_states():
     """
     Endpoint JSON con la distribución nacional coroplética de los 26 estados.
@@ -108,6 +122,7 @@ def api_map_states():
 @login_required
 @role_required('super_admin')
 @check_permissions('view_admin_panel')
+@limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def api_map_state_details(state_id):
     """
     Endpoint JSON con el detalle de demanda, top formaciones y solicitudes
@@ -137,6 +152,7 @@ def api_map_state_details(state_id):
 @login_required
 @role_required('super_admin')
 @check_permissions('view_admin_panel')
+@limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def map_fullscreen_view():
     """
     Vista ampliada del Mapa Geográfico Nacional (layout 70% mapa / 30% panel).
