@@ -1,6 +1,7 @@
 from datetime import datetime
 from flask import Blueprint, jsonify, render_template, request
 from flask_login import login_required, current_user
+from flask_limiter.errors import RateLimitExceeded
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import joinedload
 from app.extensions import limiter
@@ -12,6 +13,15 @@ from app.binnacle.types import AuditModule, AuditAction, MODULE_ACTIONS_MAP, for
 from app.utils.timezone import to_caracas_time, caracas_date_range_to_utc, get_caracas_today
 
 binnacle_bp = Blueprint('binnacle', __name__, url_prefix='/binnacle')
+
+
+@binnacle_bp.errorhandler(RateLimitExceeded)
+def handle_binnacle_rate_limit(e):
+    """Retorna respuesta JSON uniforme (HTTP 429) ante exceso de consultas en el módulo."""
+    return jsonify({
+        "success": False,
+        "message": "Demasiadas consultas a la bitácora. Espere un minuto."
+    }), 429
 
 
 def _resolve_log_user(log_entry) -> str:
