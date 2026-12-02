@@ -1,5 +1,41 @@
 {# app/templates/notifications/components/card_alert.html #}
 {% macro render_alert_card(notif) %}
+{% set extra_ns = namespace(items=[], entity_title=none, entity_key=none) %}
+{% if notif.extra_data %}
+    {% if notif.extra_data is mapping %}
+        {% for k, v in notif.extra_data.items() %}
+            {% if v is not none and v != '' %}
+                {% set _ = extra_ns.items.append((k, v)) %}
+            {% endif %}
+        {% endfor %}
+    {% elif notif.extra_data is iterable and notif.extra_data is not string %}
+        {% for entry in notif.extra_data %}
+            {% if entry is iterable and entry is not string and entry is not mapping and (entry | length) >= 2 and entry[1] is not none and entry[1] != '' %}
+                {% set _ = extra_ns.items.append((entry[0], entry[1])) %}
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+{% endif %}
+
+{% for candidate_key in ['institution_name', 'Institución', 'Taller Formativo', 'training_name', 'Usuario', 'actor_name'] %}
+    {% if not extra_ns.entity_title %}
+        {% for k, v in extra_ns.items %}
+            {% if k == candidate_key %}
+                {% set extra_ns.entity_title = v %}
+                {% set extra_ns.entity_key = k %}
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+{% endfor %}
+
+{% set label_map = {
+    'request_code': 'ID Solicitud',
+    'days_elapsed': 'Días Transcurridos',
+    'training_name': 'Taller Formativo',
+    'reason_name': 'Motivo',
+    'justification': 'Justificación'
+} %}
+
 <div class="notification-card notification-card-danger {% if not notif.is_read %}is-unread{% endif %} trigger-modal" data-notif-id="{{ notif.id }}" data-notif-title="{{ notif.title | forceescape }}" data-notif-message="{{ notif.message | forceescape }}" data-notif-date="{{ notif.created_at.isoformat() }}" data-notif-extra="{{ (notif.extra_data or {}) | tojson | forceescape }}">
     <div class="alert-icon-wrapper">
         <div class="alert-icon-circle">
@@ -13,7 +49,7 @@
 
     <div class="alert-main-content">
         <div class="alert-header-row">
-            <h3 class="alert-entity-title">{{ notif.extra_data.get('institution_name', 'Notificación Crítica') if notif.extra_data and notif.extra_data is mapping else 'Alerta' }}</h3>
+            <h3 class="alert-entity-title">{{ extra_ns.entity_title or 'Notificación Crítica' }}</h3>
             <span class="alert-pill-badge">{{ notif.title }}</span>
         </div>
 
@@ -21,24 +57,21 @@
 
         {% if notif.extra_data %}
         <div class="alert-meta-grid">
-            {% if notif.extra_data is mapping and notif.extra_data.get('request_code') %}
-            <div class="meta-item">
-                <span class="meta-label">ID Solicitud</span>
-                <strong class="meta-value">{{ notif.extra_data.request_code }}</strong>
-            </div>
-            {% endif %}
-            
             <div class="meta-item">
                 <span class="meta-label">Fecha del evento</span>
                 <span class="meta-value local-datetime text-danger" data-utc="{{ notif.created_at.isoformat() }}" data-format="standard">{{ notif.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
             </div>
-            
-            {% if notif.extra_data is mapping and notif.extra_data.get('days_elapsed') %}
-            <div class="meta-item">
-                <span class="meta-label">Días Transcurridos</span>
-                <strong class="meta-value text-danger">{{ notif.extra_data.days_elapsed }} días</strong>
-            </div>
-            {% endif %}
+
+            {% for k, v in extra_ns.items %}
+                {% if k != extra_ns.entity_key %}
+                    {% set display_label = label_map.get(k, k) %}
+                    {% set is_danger_meta = k in ['days_elapsed', 'Días Transcurridos', 'Detalle del Retraso'] %}
+                    <div class="meta-item">
+                        <span class="meta-label">{{ display_label }}</span>
+                        <strong class="meta-value{% if is_danger_meta %} text-danger{% endif %}">{% if k == 'days_elapsed' %}{{ v }} días{% else %}{{ v }}{% endif %}</strong>
+                    </div>
+                {% endif %}
+            {% endfor %}
         </div>
         {% endif %}
     </div>
