@@ -193,7 +193,7 @@ def get_log_details(log_id):
 @check_permissions('view_admin_panel')
 @limiter.limit("60 per minute", key_func=lambda: str(current_user.id))
 def get_logs_filtered():
-    page = request.args.get('page', 1, type=int)
+    page = max(1, request.args.get('page', 1, type=int))
     fecha_desde = request.args.get('fecha_desde')
     fecha_hasta = request.args.get('fecha_hasta')
     modulo = request.args.get('modulo')

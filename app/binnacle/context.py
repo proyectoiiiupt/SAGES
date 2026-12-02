@@ -1,5 +1,6 @@
+import hashlib
 import ipaddress
-from flask import request, has_request_context, current_app
+from flask import request, has_request_context, current_app, session
 from flask_login import current_user
 
 
@@ -55,5 +56,10 @@ def get_audit_context() -> dict:
         # Extraer el usuario logueado si Flask-Login está configurado y el usuario autenticado
         if current_user and current_user.is_authenticated:
             context['user_id'] = current_user.id
+
+        # Correlación forense segura: hash SHA-256 truncado del token de sesión (nunca en texto plano)
+        raw_token = session.get('session_token') or request.cookies.get('sages_session_token')
+        if raw_token and str(raw_token).strip():
+            context['session_id'] = hashlib.sha256(str(raw_token).strip().encode('utf-8')).hexdigest()[:32]
 
     return context

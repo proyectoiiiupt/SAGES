@@ -417,7 +417,7 @@
                             <span class="audit-truncate audit-truncate-desc" title="{{ log.desc | e }}">{{ log.desc | e }}</span>
                         </td>
                         <td class="col-status">
-                            <span class="{% if log.status == 'Completado' %}badge-completed{% elif log.status == 'Modificado' %}badge-modified{% elif log.status == 'Fallido' %}badge-failed{% else %}badge-process{% endif %}">
+                            <span class="{% if log.status == 'Completado' %}badge-completed{% elif log.status == 'Modificado' %}badge-modified{% elif log.status == 'Fallido' or log.status == 'Rechazado' %}badge-failed{% else %}badge-process{% endif %}">
                                 {{ log.status }}
                             </span>
                         </td>
@@ -630,7 +630,7 @@
         statusBadge.textContent = data.operation.status;
         statusBadge.className = '';
         if (data.operation.status === 'Completado') statusBadge.classList.add('badge-completed');
-        else if (data.operation.status === 'Fallido') statusBadge.classList.add('badge-failed');
+        else if (data.operation.status === 'Fallido' || data.operation.status === 'Rechazado') statusBadge.classList.add('badge-failed');
         else statusBadge.classList.add('badge-modified');
 
         document.getElementById('m-user').textContent = `${data.user.full_name} (${data.user.role}) - ${data.user.identifier}`;
@@ -813,7 +813,7 @@
                     let statusBadgeClass = 'badge-process';
                     if (log.status === 'Completado') statusBadgeClass = 'badge-completed';
                     else if (log.status === 'Modificado') statusBadgeClass = 'badge-modified';
-                    else if (log.status === 'Fallido') statusBadgeClass = 'badge-failed';
+                    else if (log.status === 'Fallido' || log.status === 'Rechazado') statusBadgeClass = 'badge-failed';
 
                     const safeUser = escapeHtml(log.user || '');
                     const safeDate = escapeHtml(log.date || '');
