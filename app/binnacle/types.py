@@ -8,7 +8,6 @@ class AuditModule(str, Enum):
     REQUESTS = 'Solicitudes' 
     CONFIGURATIONS = 'Configuraciones'
     PRE_REGISTRATION = 'Pre-Registro'
-    SERVICES = 'Servicios'
     ANALYTICS = 'Estadísticas'
 
 class AuditAction(str, Enum):
