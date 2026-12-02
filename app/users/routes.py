@@ -891,7 +891,8 @@ def approve_request(staff_id=None):
             NotificationService.notify_role(
                 role_name='super_admin',
                 event=NotificationEvent.REGISTRATION_APPROVED,
-                context=context
+                context=context,
+                exclude_user_id=current_user.id
             )
         except Exception as e:
             current_app.logger.error("Error enviando notificacion de aprobacion", exc_info=True)
