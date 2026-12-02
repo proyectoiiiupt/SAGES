@@ -1,13 +1,148 @@
+import atexit
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import os
 import smtplib
 import logging
+import time
 from email.message import EmailMessage
-import threading
-from flask import current_app, url_for
+from flask import current_app, has_app_context, url_for
 from typing import Optional
 
+from app.binnacle.types import AuditAction, AuditModule, AuditStatus
+
 logger = logging.getLogger(__name__)
+
+# Pool acotado para evitar saturar conexiones SMTP y esperar entregas en curso al cerrar limpiamente
+_email_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix='sages-mail')
+atexit.register(_email_executor.shutdown, wait=True)
+
+
+def _parse_bool(val, default: bool) -> bool:
+    if isinstance(val, bool):
+        return val
+    if val is None:
+        return default
+    raw = str(val).strip().lower()
+    if not raw:
+        return default
+    return raw in ('1', 'true', 'yes', 'on', 'si', 'sí')
+
+
+def _parse_int(val, default: int, minimum: Optional[int] = None) -> int:
+    if val is None or (isinstance(val, str) and not val.strip()):
+        return default
+    try:
+        parsed = int(val)
+        if minimum is not None and parsed < minimum:
+            return default
+        return parsed
+    except (ValueError, TypeError):
+        return default
+
+
+def _get_smtp_config(flask_app=None) -> dict:
+    """Lee parámetros SMTP desde app.config con fallback a variables de entorno."""
+    cfg = {}
+    if flask_app is not None:
+        cfg = flask_app.config
+    elif has_app_context():
+        cfg = current_app.config
+
+    smtp_user = (cfg.get('SMTP_USER') or os.getenv('SMTP_USER') or os.getenv('EMAIL_USER') or '').strip()
+    smtp_pass = (cfg.get('SMTP_PASS') or os.getenv('SMTP_PASS') or '').strip()
+    smtp_from = (cfg.get('SMTP_FROM') or os.getenv('SMTP_FROM') or smtp_user).strip()
+    smtp_host = (cfg.get('SMTP_HOST') or os.getenv('SMTP_HOST') or 'smtp.gmail.com').strip()
+    smtp_port = _parse_int(cfg['SMTP_PORT'] if 'SMTP_PORT' in cfg else os.getenv('SMTP_PORT'), 587, minimum=1)
+    use_tls = _parse_bool(cfg['SMTP_USE_TLS'] if 'SMTP_USE_TLS' in cfg else os.getenv('SMTP_USE_TLS'), True)
+    use_ssl = _parse_bool(cfg['SMTP_USE_SSL'] if 'SMTP_USE_SSL' in cfg else os.getenv('SMTP_USE_SSL'), False)
+    timeout = _parse_int(cfg['SMTP_TIMEOUT'] if 'SMTP_TIMEOUT' in cfg else os.getenv('SMTP_TIMEOUT'), 15, minimum=1)
+    max_retries = _parse_int(cfg['SMTP_MAX_RETRIES'] if 'SMTP_MAX_RETRIES' in cfg else os.getenv('SMTP_MAX_RETRIES'), 3, minimum=1)
+
+    explicit_suppress = cfg.get('SMTP_SUPPRESS_SEND')
+    if explicit_suppress is None:
+        env_suppress = os.getenv('SMTP_SUPPRESS_SEND')
+        if env_suppress is not None and env_suppress.strip():
+            suppress_send = _parse_bool(env_suppress, False)
+        else:
+            suppress_send = bool(cfg.get('TESTING', False))
+    else:
+        suppress_send = _parse_bool(explicit_suppress, False)
+
+    return {
+        'host': smtp_host,
+        'port': smtp_port,
+        'use_tls': use_tls,
+        'use_ssl': use_ssl,
+        'timeout': timeout,
+        'user': smtp_user,
+        'password': smtp_pass,
+        'from_addr': smtp_from,
+        'max_retries': max_retries,
+        'suppress_send': suppress_send,
+    }
+
+
+def _is_transient_smtp_error(exc: Exception) -> bool:
+    """Distingue fallos temporales de red/SMTP (4xx, desconexión, timeout) de errores permanentes (5xx, auth)."""
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        return False
+
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        codes = [
+            info[0] for info in (exc.recipients or {}).values()
+            if isinstance(info, tuple) and len(info) > 0 and isinstance(info[0], int)
+        ]
+        return not (codes and all(500 <= c < 600 for c in codes))
+
+    if isinstance(exc, smtplib.SMTPResponseException):
+        code = getattr(exc, 'smtp_code', None)
+        if isinstance(code, int) and 500 <= code < 600:
+            return False
+        if isinstance(code, int) and 400 <= code < 500:
+            return True
+
+    return isinstance(
+        exc,
+        (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, smtplib.SMTPHeloError, TimeoutError, OSError),
+    ) or True
+
+
+def _log_critical_email_failure(
+    app_obj,
+    to_email: str,
+    subject: str,
+    error_msg: str,
+    audit_module: Optional[str],
+    audit_action: Optional[str],
+) -> None:
+    """Registra en sages.binnacle el fallo definitivo de un correo crítico sin propagar excepciones."""
+    if not audit_action:
+        return
+    try:
+        from app.binnacle.services import BinnacleService
+
+        module_val = audit_module or AuditModule.USERS.value
+        desc = f"Fallo definitivo enviando correo crítico '{subject}' a {to_email}: {error_msg}"[:500]
+        if app_obj is not None and not has_app_context():
+            with app_obj.app_context():
+                BinnacleService.log_security_event(
+                    action_type=audit_action,
+                    description=desc,
+                    module=module_val,
+                    status=AuditStatus.FALLIDO.value,
+                    user_identifier=to_email,
+                )
+        else:
+            BinnacleService.log_security_event(
+                action_type=audit_action,
+                description=desc,
+                module=module_val,
+                status=AuditStatus.FALLIDO.value,
+                user_identifier=to_email,
+            )
+    except Exception as audit_err:
+        logger.warning(f"No se pudo registrar fallo SMTP en bitácora para {to_email}: {audit_err}")
 
 
 def send_email(
@@ -17,25 +152,41 @@ def send_email(
     text_content: str,
     attachments: Optional[list] = None,
     _flask_app=None,
+    *,
+    max_retries: Optional[int] = None,
+    retry_backoff_base: float = 2.0,
+    audit_module: Optional[str] = None,
+    audit_action: Optional[str] = None,
 ) -> bool:
-    """Utilidad global para el envío de correos con formato HTML, texto y soporte para archivos adjuntos.
+    """Utilidad global para el envío de correos con reintentos ante fallos SMTP transitorios.
 
-    Parámetro interno ``_flask_app``: cuando la función se ejecuta dentro de un
-    hilo secundario (threading.Thread) el contexto de Flask ya no existe.  Si se
-    pasa la instancia real de la aplicación (``current_app._get_current_object()``
-    capturada **antes** de lanzar el hilo), se abre un contexto de aplicación
-    dentro del hilo para que ``current_app`` funcione correctamente.
+    Parámetro interno ``_flask_app``: permite abrir contexto de Flask cuando se ejecuta
+    dentro del ThreadPoolExecutor en segundo plano.
     """
-    smtp_user = (os.getenv('SMTP_USER') or os.getenv('EMAIL_USER') or '').strip()
-    smtp_pass = (os.getenv('SMTP_PASS') or '').strip()
+    app_obj = _flask_app
+    if app_obj is None and has_app_context():
+        app_obj = current_app._get_current_object()
 
-    if not smtp_user or not smtp_pass:
-        logger.error("SMTP no configurado: falta SMTP_USER o SMTP_PASS en el archivo .env")
+    smtp_cfg = _get_smtp_config(app_obj)
+    app_logger = app_obj.logger if app_obj is not None else logger
+
+    if smtp_cfg['suppress_send']:
+        app_logger.info(f"[SMTP SUPPRESSED] Envío omitido en modo pruebas para '{subject}' -> {to_email}")
+        return True
+
+    smtp_user = smtp_cfg['user']
+    smtp_pass = smtp_cfg['password']
+    from_addr = smtp_cfg['from_addr']
+
+    if not from_addr or (smtp_cfg['host'] == 'smtp.gmail.com' and (not smtp_user or not smtp_pass)):
+        err_msg = "SMTP no configurado: falta SMTP_USER o SMTP_PASS en el archivo .env"
+        logger.error(err_msg)
+        _log_critical_email_failure(app_obj, to_email, subject, err_msg, audit_module, audit_action)
         return False
 
     msg = EmailMessage()
     msg['Subject'] = subject
-    msg['From'] = smtp_user
+    msg['From'] = from_addr
     msg['To'] = to_email
 
     msg.set_content(text_content)
@@ -62,30 +213,89 @@ def send_email(
                 filename=att['filename'],
             )
 
-    # Función interna que realiza el envío SMTP y el logging.
-    # Si se proporcionó _flask_app, envuelve la operación en un app_context
-    # para que current_app esté disponible dentro del hilo secundario.
-    def _do_send(app_logger):
-        try:
-            with smtplib.SMTP('smtp.gmail.com', 587, timeout=15) as smtp:
-                smtp.ehlo()
-                smtp.starttls()
-                smtp.login(smtp_user, smtp_pass)
-                smtp.send_message(msg)
-            app_logger.info(f"[SMTP] Correo '{subject}' enviado exitosamente a {to_email}")
-            return True
-        except Exception as e:
-            logger.error(f"Error enviando correo a {to_email}: {e}")
-            app_logger.error(f"[ERROR SMTP] Falló el envío a {to_email}", exc_info=True)
-            return False
+    total_attempts = max(1, int(max_retries if max_retries is not None else smtp_cfg['max_retries']))
 
-    if _flask_app is not None:
-        # Ejecutándose en un hilo secundario: abrimos contexto de app manualmente
-        with _flask_app.app_context():
-            return _do_send(_flask_app.logger)
-    else:
-        # Ejecutándose dentro de un request normal: current_app disponible
-        return _do_send(current_app.logger)
+    def _do_send(target_logger) -> bool:
+        last_error = ''
+        for attempt in range(1, total_attempts + 1):
+            try:
+                if smtp_cfg['use_ssl']:
+                    with smtplib.SMTP_SSL(smtp_cfg['host'], smtp_cfg['port'], timeout=smtp_cfg['timeout']) as smtp:
+                        smtp.ehlo()
+                        if smtp_user and smtp_pass:
+                            smtp.login(smtp_user, smtp_pass)
+                        smtp.send_message(msg)
+                else:
+                    with smtplib.SMTP(smtp_cfg['host'], smtp_cfg['port'], timeout=smtp_cfg['timeout']) as smtp:
+                        smtp.ehlo()
+                        if smtp_cfg['use_tls']:
+                            smtp.starttls()
+                            smtp.ehlo()
+                        if smtp_user and smtp_pass:
+                            smtp.login(smtp_user, smtp_pass)
+                        smtp.send_message(msg)
+                target_logger.info(f"[SMTP] Correo '{subject}' enviado exitosamente a {to_email} (intento {attempt}/{total_attempts})")
+                return True
+            except Exception as exc:
+                last_error = str(exc) or exc.__class__.__name__
+                transient = _is_transient_smtp_error(exc)
+                if transient and attempt < total_attempts:
+                    delay = float(retry_backoff_base) * (2 ** (attempt - 1))
+                    target_logger.warning(
+                        f"[SMTP RETRY] Error transitorio enviando '{subject}' a {to_email} "
+                        f"(intento {attempt}/{total_attempts}), reintentando en {delay:.1f}s: {last_error}"
+                    )
+                    if delay > 0:
+                        time.sleep(delay)
+                    continue
+                target_logger.error(
+                    f"[SMTP FALLO DEFINITIVO] Asunto='{subject}' Destinatario='{to_email}' "
+                    f"Intentos={attempt}/{total_attempts} Transitorio={transient} Error={last_error}",
+                    exc_info=True,
+                )
+                _log_critical_email_failure(app_obj, to_email, subject, last_error, audit_module, audit_action)
+                return False
+        return False
+
+    if app_obj is not None and not has_app_context():
+        with app_obj.app_context():
+            return _do_send(app_obj.logger)
+    elif app_obj is not None:
+        return _do_send(app_obj.logger)
+    return _do_send(logger)
+
+
+def dispatch_email(
+    to_email: str,
+    subject: str,
+    html_content: str,
+    text_content: str,
+    attachments: Optional[list] = None,
+    *,
+    audit_module: Optional[str] = None,
+    audit_action: Optional[str] = None,
+) -> bool:
+    """Despacha un correo de forma asíncrona a través del ThreadPoolExecutor acotado."""
+    flask_app = current_app._get_current_object() if has_app_context() else None
+    smtp_cfg = _get_smtp_config(flask_app)
+
+    if smtp_cfg['suppress_send']:
+        app_logger = flask_app.logger if flask_app is not None else logger
+        app_logger.info(f"[SMTP SUPPRESSED] Despacho asíncrono omitido en modo pruebas para '{subject}' -> {to_email}")
+        return True
+
+    _email_executor.submit(
+        send_email,
+        to_email,
+        subject,
+        html_content,
+        text_content,
+        attachments,
+        flask_app,
+        audit_module=audit_module,
+        audit_action=audit_action,
+    )
+    return True
 
 
 def get_logo_html() -> str:
@@ -150,11 +360,15 @@ def send_recovery_email(to_email: str, code: str) -> bool:
     </body>
     </html>
     """
-    
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+
+    return dispatch_email(
+        to_email,
+        subject,
+        html_content,
+        text_content,
+        audit_module=AuditModule.AUTH.value,
+        audit_action=AuditAction.RECUPERACION_SOLICITADA.value,
+    )
 
 
 def send_preregistration_email(to_email: str, full_name: str, institution_name: str) -> bool:
@@ -222,10 +436,12 @@ Por favor, no responda a este correo automatizado."""
     </body>
     </html>
     """
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    return dispatch_email(
+        to_email,
+        subject,
+        html_content,
+        text_content,
+    )
 
 
 def send_invitation_email(to_email: str, link: str, institution_name: str) -> bool:
@@ -290,10 +506,12 @@ def send_invitation_email(to_email: str, link: str, institution_name: str) -> bo
     </body>
     </html>
     """
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    return dispatch_email(
+        to_email,
+        subject,
+        html_content,
+        text_content,
+    )
 
 def send_applicant_activation_email(to_email: str, token: str, full_name: str = "", institution_name: str = "") -> bool:
     """Envía el enlace de activación al solicitante tras aprobar su registro (US-10)."""
@@ -365,11 +583,15 @@ def send_applicant_activation_email(to_email: str, token: str, full_name: str = 
     </body>
     </html>
     """
-    # Despacho en hilo independiente para no bloquear el request de aprobación
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(clean_to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    # Despacho asíncrono acotado para no bloquear el request de aprobación
+    return dispatch_email(
+        clean_to_email,
+        subject,
+        html_content,
+        text_content,
+        audit_module=AuditModule.USERS.value,
+        audit_action=AuditAction.ACTIVACION_CUENTA.value,
+    )
 
 
 def send_applicant_rejection_email(to_email: str, full_name: str = "", institution_name: str = "", reason: str = "") -> bool:
@@ -455,11 +677,15 @@ def send_applicant_rejection_email(to_email: str, full_name: str = "", instituti
     </body>
     </html>
     """
-    # Despacho en hilo independiente para no bloquear el request de rechazo
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(clean_to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    # Despacho asíncrono acotado para no bloquear el request de rechazo
+    return dispatch_email(
+        clean_to_email,
+        subject,
+        html_content,
+        text_content,
+        audit_module=AuditModule.USERS.value,
+        audit_action=AuditAction.RECHAZO_SOLICITUD_REGISTRO.value,
+    )
 
 
 def send_administrative_activation_email(to_email: str, token: str, role_display: str, place_name: str, full_name: str) -> bool:
@@ -526,11 +752,15 @@ def send_administrative_activation_email(to_email: str, token: str, role_display
     </html>
     """
     
-    # Despacho en hilo independiente
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    # Despacho asíncrono acotado
+    return dispatch_email(
+        to_email,
+        subject,
+        html_content,
+        text_content,
+        audit_module=AuditModule.USERS.value,
+        audit_action=AuditAction.ACTIVACION_CUENTA.value,
+    )
 
 def send_request_receipt_email(to_email: str, full_name: str, institution_name: str, request_code: str, pdf_bytes: bytes) -> bool:
     """Orquesta el contenido visual del correo de recibo y lanza el hilo asíncrono usando el estándar global."""
@@ -599,11 +829,14 @@ def send_request_receipt_email(to_email: str, full_name: str, institution_name: 
         'content': pdf_bytes
     }]
     
-    # Despachamos al mismo hilo genérico, pasándole los adjuntos
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content, attachments), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    # Despachamos al pool acotado pasando los adjuntos
+    return dispatch_email(
+        to_email,
+        subject,
+        html_content,
+        text_content,
+        attachments=attachments,
+    )
 
 
 def send_delay_demand_email(
@@ -616,7 +849,7 @@ def send_delay_demand_email(
 ) -> bool:
     """
     Despacha un correo formal de intimación institucional por vencimiento de plazos normativos ANS (SLA).
-    Se ejecuta de forma asíncrona mediante un hilo en segundo plano (threading.Thread).
+    Se ejecuta de forma asíncrona mediante el ThreadPoolExecutor centralizado.
     """
     subject = f"[URGENTE] Exigencia de Respuesta ANS - Trámite {request_code}"
 
@@ -725,10 +958,12 @@ Este mensaje fue generado automáticamente por la Gerencia de Auditoría y Fisca
     </html>
     """
 
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    return dispatch_email(
+        to_email,
+        subject,
+        html_content,
+        text_content,
+    )
 
 
 def send_request_claimed_email(to_email: str, full_name: str, institution_name: str, request_code: str, admin_name: str) -> bool:
@@ -795,10 +1030,12 @@ Gracias por usar el sistema SAGES.
     </html>
     """
 
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    return dispatch_email(
+        to_email,
+        subject,
+        html_content,
+        text_content,
+    )
 
 
 def send_request_planned_email(to_email: str, full_name: str, institution_name: str, request_code: str, planned_date: str, notes: str = None) -> bool:
@@ -883,10 +1120,12 @@ Gracias por usar el sistema SAGES.
     </html>
     """
 
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    return dispatch_email(
+        to_email,
+        subject,
+        html_content,
+        text_content,
+    )
 
 
 def send_request_cancelled_email(
@@ -1018,10 +1257,12 @@ def send_request_cancelled_email(
     </html>
     """
 
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    return dispatch_email(
+        to_email,
+        subject,
+        html_content,
+        text_content,
+    )
 
 
 def send_request_rescheduled_email(
@@ -1130,10 +1371,12 @@ Sistema de Gestión de Solicitudes SAGES - CORPOELEC.
     </html>
     """
 
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    return dispatch_email(
+        to_email,
+        subject,
+        html_content,
+        text_content,
+    )
 
 
 def send_training_completed_survey_email(
@@ -1263,10 +1506,12 @@ def send_training_completed_survey_email(
     </html>
     """
 
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    return dispatch_email(
+        to_email,
+        subject,
+        html_content,
+        text_content,
+    )
 
 
 def send_institution_inactivated_email(
@@ -1371,17 +1616,19 @@ def send_institution_inactivated_email(
 </body>
 </html>"""
 
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    return dispatch_email(
+        to_email,
+        subject,
+        html_content,
+        text_content,
+    )
 
 
 def send_user_deactivation_email(to_email: str, full_name: str = "", username: str = "") -> bool:
     """
     Envía notificación institucional por correo al usuario cuando su cuenta individual
     es inactivada manualmente por un administrador (STAT-002).
-    Se despacha de forma asíncrona mediante un hilo secundario (threading.Thread).
+    Se despacha de forma asíncrona mediante el ThreadPoolExecutor centralizado.
     """
     import html
     clean_to_email = to_email.strip().lower() if to_email else ""
@@ -1471,9 +1718,11 @@ def send_user_deactivation_email(to_email: str, full_name: str = "", username: s
     </html>
     """
 
-    flask_app = current_app._get_current_object()
-    thread = threading.Thread(target=send_email, args=(clean_to_email, subject, html_content, text_content), kwargs={"_flask_app": flask_app}, daemon=True)
-    thread.start()
-    return True
+    return dispatch_email(
+        clean_to_email,
+        subject,
+        html_content,
+        text_content,
+    )
 
 

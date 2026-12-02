@@ -12,7 +12,6 @@ mantener los controladores (rutas) limpios.
 import os
 import uuid
 import secrets
-import threading
 import logging
 from flask import current_app
 from sqlalchemy.exc import IntegrityError
@@ -572,24 +571,19 @@ def _create_person_and_staff(person_data: dict, institution_id: int, pending_sta
 
 def _send_registration_email_async(app, email: str, full_name: str, inst_name: str) -> None:
     """
-    Envía el correo de confirmación de registro de forma asíncrona usando hilos.
+    Despacha el correo de confirmación de registro mediante el executor centralizado.
 
     Args:
-        app: Objeto de la aplicación Flask actual (necesario para el contexto del hilo).
+        app: Objeto de la aplicación Flask actual (necesario para el contexto de ejecución).
         email (str): Correo destinatario.
         full_name (str): Nombre completo del usuario.
         inst_name (str): Nombre de la institución registrada.
     """
-    def _target():
-        with app.app_context():
-            try:
-                send_preregistration_email(email, full_name, inst_name)
-            except Exception as e:
-                logger.error("Error enviando correo de pre-registro a %s: %s", email, e, exc_info=True)
     try:
-        threading.Thread(target=_target, daemon=True).start()
+        with app.app_context():
+            send_preregistration_email(email, full_name, inst_name)
     except Exception as e:
-        logger.error("Error al iniciar hilo para correo: %s", e)
+        logger.error("Error despachando correo de pre-registro a %s: %s", email, e, exc_info=True)
 
 
 def _save_staff_evidence(staff_id: int, evidence_file, document_type: str, identification_number: str):
