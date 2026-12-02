@@ -3,33 +3,9 @@
 
 {% block extra_css %}
 <!-- Enlace al archivo CSS local -->
-<link rel="stylesheet" href="{{ url_for('static', filename='CSS/users_view.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='CSS/users_view.css') }}?v=2">
 <!-- SweetAlert2 Local CSS -->
 <link rel="stylesheet" href="{{ url_for('static', filename='CSS/sweetalert2.min.css') }}">
-<style>
-    /* Ajuste para el botón de desbloqueo de cédula */
-    .id-container {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-    }
-    .btn-unlock {
-        background: #f0ad4e;
-        color: white;
-        border: none;
-        padding: 8px 12px;
-        border-radius: 4px;
-        cursor: pointer;
-        font-weight: bold;
-        transition: background 0.3s;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .btn-unlock:hover {
-        background: #e09b3d;
-    }
-</style>
 {% endblock %}
 
 {% block content %}
@@ -134,116 +110,11 @@
 {% block extra_js %}
 <!-- SweetAlert2 Local JS -->
 <script src="{{ url_for('static', filename='JS/sweetalert2.all.min.js') }}"></script>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const form = document.getElementById('editUserForm');
-        
-        // --- 1. FORMATEO DE CÉDULA (Solo números, 7-8 dígitos, puntos automáticos) ---
-        const idInput = document.getElementById('identification_number');
-        
-        function formatCedula(val) {
-            let nums = val.replace(/\D/g, ''); 
-            if (nums.length > 8) nums = nums.slice(0, 8); 
-            if (nums.length > 0) {
-                nums = nums.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-            }
-            return nums;
-        }
-
-        if (idInput && idInput.value) {
-            idInput.value = formatCedula(idInput.value);
-        }
-
-        // --- 2. FORMATEO DE NOMBRES Y APELLIDOS ---
-        const nameInputs = document.querySelectorAll('.format-name');
-        nameInputs.forEach(input => {
-            input.addEventListener('input', function() {
-                let val = this.value;
-                // Agregamos \s para permitir espacios
-                val = val.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, '');
-                 if (val.length > 0) {
-                    // Capitaliza la primera letra de CADA palabra
-                     val = val.toLowerCase().replace(/(^|\s)\S/g, l => l.toUpperCase());
-                 }
-                this.value = val;
-            });
-        });
-
-        // --- 4. SWEETALERT: CONFIRMAR CANCELACIÓN ---
-        const cancelBtns = document.querySelectorAll('.btn-cancel-swal');
-        cancelBtns.forEach(btn => {
-            btn.addEventListener('click', function(e) {
-                e.preventDefault();
-                const redirectUrl = this.getAttribute('href');
-                
-                Swal.fire({
-                    title: '¿Seguro que deseas cancelar?',
-                    text: 'Se perderán todos los cambios que no hayas guardado.',
-                    icon: 'question',
-                    showCancelButton: true,
-                    confirmButtonColor: '#d33',
-                    cancelButtonColor: '#3085d6',
-                    confirmButtonText: 'Sí, cancelar',
-                    cancelButtonText: 'Seguir editando'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        window.location.href = redirectUrl;
-                    }
-                });
-            });
-        });
-
-        // --- 5. SWEETALERT: CONFIRMAR GUARDADO ---
-        if (form) {
-            form.addEventListener('submit', function(e) {
-                e.preventDefault();
-                
-                Swal.fire({
-                    title: '¿Confirmar actualización?',
-                    text: 'Estás a punto de guardar los cambios en la base de datos.',
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#87d068',
-                    cancelButtonColor: '#d33',
-                    confirmButtonText: 'Sí, guardar cambios',
-                    cancelButtonText: 'Cancelar'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        HTMLFormElement.prototype.submit.call(form);
-                    }
-                });
-            });
-        }
-
-        // --- 6. CAPTURA LOCAL DE MENSAJES FLASH DE FLASK ---
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    let iconType = '{{ category }}';
-                    let titleText = 'Notificación';
-
-                    if (iconType === 'success') {
-                        titleText = '¡Éxito!';
-                    } else if (iconType === 'error' || iconType === 'danger') {
-                        iconType = 'error';
-                        titleText = '¡Atención!';
-                    } else if (iconType === 'warning') {
-                        titleText = 'Advertencia';
-                    } else {
-                        iconType = 'info';
-                    }
-
-                    Swal.fire({
-                        title: titleText,
-                        text: {{ message | tojson }},
-                        icon: iconType,
-                        confirmButtonColor: '#019577',
-                        confirmButtonText: 'Aceptar'
-                    });
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-    });
-</script>
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+<script type="application/json" data-sages-flash>{{ {'messages': messages, 'confirmColor': '#019577', 'confirmText': 'Aceptar'} | tojson }}</script>
+<script src="{{ url_for('static', filename='JS/flash_alerts.js') }}"></script>
+    {% endif %}
+{% endwith %}
+<script src="{{ url_for('static', filename='JS/users_edit.js') }}"></script>
 {% endblock %}

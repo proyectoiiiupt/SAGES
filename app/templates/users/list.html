@@ -259,35 +259,8 @@
 
 {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
-        <script>
-            document.addEventListener('DOMContentLoaded', function() {
-                if (typeof Swal !== 'undefined') {
-                    {% for category, message in messages %}
-                        let iconType = '{{ category }}';
-                        let titleText = 'Notificación';
-
-                        if (iconType === 'success') {
-                            titleText = '¡Éxito!';
-                        } else if (iconType === 'error' || iconType === 'danger') {
-                            iconType = 'error';
-                            titleText = '¡Atención!';
-                        } else if (iconType === 'warning') {
-                            titleText = 'Advertencia';
-                        } else {
-                            iconType = 'info';
-                        }
-
-                        Swal.fire({
-                            title: titleText,
-                            text: {{ message | tojson }},
-                            icon: iconType,
-                            confirmButtonColor: '#007865',
-                            confirmButtonText: 'Aceptar'
-                        });
-                    {% endfor %}
-                }
-            });
-        </script>
+<script type="application/json" data-sages-flash>{{ {'messages': messages, 'confirmColor': '#007865', 'confirmText': 'Aceptar'} | tojson }}</script>
+<script src="{{ url_for('static', filename='JS/flash_alerts.js') }}"></script>
     {% endif %}
 {% endwith %}
 {% endblock %}

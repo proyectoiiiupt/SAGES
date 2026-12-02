@@ -2789,3 +2789,19 @@
     opacity: 0.65;
     cursor: not-allowed;
 }
+
+/* Tarjeta sin borde superior decorativo en detalle de tema formativo */
+.tarjeta-sin-linea-superior {
+    border-top: none !important;
+    transition: transform 0.25s ease, box-shadow 0.25s ease !important;
+}
+
+.tarjeta-sin-linea-superior:hover {
+    transform: translateY(-3px) !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08) !important;
+}
+
+.tarjeta-sin-linea-superior::before,
+.tarjeta-sin-linea-superior::after {
+    display: none !important;
+}

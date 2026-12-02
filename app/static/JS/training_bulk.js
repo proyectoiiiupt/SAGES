@@ -548,3 +548,17 @@ style.innerHTML = `
 }
 `;
 document.head.appendChild(style);
+
+document.addEventListener('DOMContentLoaded', () => {
+    const btnShow = document.getElementById('btn-show-catalog');
+    const btnClose = document.getElementById('btn-close-catalog');
+    const modal = document.getElementById('catalog-modal');
+
+    if (btnShow && btnClose && modal) {
+        btnShow.addEventListener('click', () => modal.classList.add('active'));
+        btnClose.addEventListener('click', () => modal.classList.remove('active'));
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.classList.remove('active');
+        });
+    }
+});

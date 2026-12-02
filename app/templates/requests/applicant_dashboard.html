@@ -117,35 +117,38 @@
 <script src="{{ url_for('static', filename='JS/time-formatter.js') }}"></script>
 <script src="{{ url_for('static', filename='JS/requests_applicant.js') }}"></script>
 
-{% with messages = get_flashed_messages(category_filter=["survey_done"]) %}
-{% if messages %}
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        Swal.fire({
-            icon: 'info',
-            title: 'Encuesta ya registrada',
-            text: 'Esta solicitud de formación ya fue evaluada previamente. ¡Muchas gracias por su colaboración!',
-            confirmButtonText: 'Entendido',
-            confirmButtonColor: '#019577'
-        });
-    });
-</script>
+{% set survey_msgs = get_flashed_messages(category_filter=["survey_done"]) %}
+{% if survey_msgs %}
+<script type="application/json" data-sages-flash>{{ {
+    'messages': [['survey_done', survey_msgs[0]]],
+    'confirmColor': '#019577',
+    'confirmText': 'Entendido',
+    'categoryOverrides': {
+        'survey_done': {
+            'icon': 'info',
+            'title': 'Encuesta ya registrada',
+            'text': 'Esta solicitud de formación ya fue evaluada previamente. ¡Muchas gracias por su colaboración!'
+        }
+    }
+} | tojson }}</script>
 {% endif %}
-{% endwith %}
 
-{% with warnings = get_flashed_messages(category_filter=["warning"]) %}
+{% set warnings = get_flashed_messages(category_filter=["warning"]) %}
 {% if warnings %}
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        Swal.fire({
-            icon: 'warning',
-            title: 'Acceso Restringido',
-            text: {{ warnings[0] | tojson }},
-            confirmButtonText: 'Entendido',
-            confirmButtonColor: '#019577'
-        });
-    });
-</script>
+<script type="application/json" data-sages-flash>{{ {
+    'messages': [['warning', warnings[0]]],
+    'confirmColor': '#019577',
+    'confirmText': 'Entendido',
+    'categoryOverrides': {
+        'warning': {
+            'icon': 'warning',
+            'title': 'Acceso Restringido'
+        }
+    }
+} | tojson }}</script>
 {% endif %}
-{% endwith %}
+
+{% if survey_msgs or warnings %}
+<script src="{{ url_for('static', filename='JS/flash_alerts.js') }}"></script>
+{% endif %}
 {% endblock %}

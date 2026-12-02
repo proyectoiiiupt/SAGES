@@ -382,19 +382,20 @@
 {% block extra_js %}
 {% with messages = get_flashed_messages(with_categories=true) %}
 {% if messages %}
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        {% for category, message in messages %}
-        Swal.fire({
-            icon: '{{ "warning" if category == "warning" else ("error" if category == "danger" else "info") }}',
-            title: '{{ "Acceso Restringido" if category == "warning" else "Información Institucional" }}',
-            text: {{ message | tojson }},
-        confirmButtonText: 'Entendido',
-        confirmButtonColor: '#019577'
-        });
-    {% endfor %}
-    });
-</script>
+<script type="application/json" data-sages-flash>{{ {
+    'messages': messages,
+    'confirmColor': '#019577',
+    'confirmText': 'Entendido',
+    'defaultTitle': 'Información Institucional',
+    'defaultIcon': 'info',
+    'categoryOverrides': {
+        'warning': {'icon': 'warning', 'title': 'Acceso Restringido'},
+        'danger': {'icon': 'error', 'title': 'Información Institucional'},
+        'success': {'icon': 'info', 'title': 'Información Institucional'},
+        'error': {'icon': 'info', 'title': 'Información Institucional'}
+    }
+} | tojson }}</script>
+<script src="{{ url_for('static', filename='JS/flash_alerts.js', v='2') }}"></script>
 {% endif %}
 {% endwith %}
 {% endblock %}

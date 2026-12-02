@@ -33,36 +33,7 @@
             </div>
         {% endfor %}
 
-        <script>
-            document.addEventListener('DOMContentLoaded', function() {
-                if (typeof Swal !== 'undefined') {
-                    {% for category, message in messages %}
-                        (function() {
-                            let iconType = {{ category | tojson }};
-                            let titleText = 'Notificación';
-
-                            if (iconType === 'success') {
-                                titleText = '¡Éxito!';
-                            } else if (iconType === 'error' || iconType === 'danger') {
-                                iconType = 'error';
-                                titleText = '¡Atención!';
-                            } else if (iconType === 'warning') {
-                                titleText = 'Advertencia';
-                            } else {
-                                iconType = 'info';
-                            }
-
-                            Swal.fire({
-                                title: titleText,
-                                text: {{ message | tojson }},
-                                icon: iconType,
-                                confirmButtonColor: '#019577',
-                                confirmButtonText: 'Aceptar'
-                            });
-                        })();
-                    {% endfor %}
-                }
-            });
-        </script>
+        <script type="application/json" data-sages-flash>{{ {'messages': messages, 'confirmColor': '#019577', 'confirmText': 'Aceptar'} | tojson }}</script>
+        <script src="{{ url_for('static', filename='JS/flash_alerts.js') }}"></script>
     {% endif %}
 {% endwith %}

@@ -904,3 +904,35 @@
         }
 
     });
+
+document.addEventListener('DOMContentLoaded', function () {
+    // Modal de Bitácora
+    const btnOpenTimeline = document.getElementById('btn-open-timeline-modal');
+    const timelineModal = document.getElementById('timelineModal');
+    const btnCloseTimeline = document.getElementById('btnCloseTimelineModal');
+    const btnCancelTimeline = document.getElementById('btnCancelTimelineModal');
+    const timelineBackdrop = document.getElementById('timelineModalBackdrop');
+
+    function openTimeline() { if (timelineModal) timelineModal.style.display = 'flex'; }
+    function closeTimeline() { if (timelineModal) timelineModal.style.display = 'none'; }
+
+    if (btnOpenTimeline) btnOpenTimeline.addEventListener('click', openTimeline);
+    if (btnCloseTimeline) btnCloseTimeline.addEventListener('click', closeTimeline);
+    if (btnCancelTimeline) btnCancelTimeline.addEventListener('click', closeTimeline);
+    if (timelineBackdrop) timelineBackdrop.addEventListener('click', closeTimeline);
+
+    // Modal de Justificaciones
+    const btnOpenJust = document.getElementById('btn-open-justifications-modal');
+    const justModal = document.getElementById('justificationsModal');
+    const btnCloseJust = document.getElementById('btnCloseJustificationsModal');
+    const btnCancelJust = document.getElementById('btnCancelJustificationsModal');
+    const justBackdrop = document.getElementById('justificationsModalBackdrop');
+
+    function openJust() { if (justModal) justModal.style.display = 'flex'; }
+    function closeJust() { if (justModal) justModal.style.display = 'none'; }
+
+    if (btnOpenJust) btnOpenJust.addEventListener('click', openJust);
+    if (btnCloseJust) btnCloseJust.addEventListener('click', closeJust);
+    if (btnCancelJust) btnCancelJust.addEventListener('click', closeJust);
+    if (justBackdrop) justBackdrop.addEventListener('click', closeJust);
+});

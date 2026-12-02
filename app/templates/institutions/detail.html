@@ -12,7 +12,7 @@ Accesible para usuarios con roles super_admin, state_admin y applicant.
 {% endblock %}
 
 {% block content %}
-<div class="institutions-container">
+<div class="institutions-container" data-show-success="{{ 'true' if show_success else 'false' }}">
     {{ page_banner(title='Detalle de Institución') }}
     {% include "institutions/_flash_messages.html" %}
 
@@ -221,45 +221,8 @@ Accesible para usuarios con roles super_admin, state_admin y applicant.
 {% endblock %}
 
 {% block extra_js %}
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        // Formatear teléfono institucional
-        const phoneDisplay = document.getElementById('phone-display');
-        if (phoneDisplay) {
-            const phoneNumber = phoneDisplay.textContent.trim();
-
-            // Solo formatear si es un número válido de 11 dígitos y no es "No registrado"
-            if (phoneNumber && phoneNumber !== 'No registrado' && /^\d{11}$/.test(phoneNumber)) {
-                const formattedPhone = formatPhoneNumber(phoneNumber);
-                phoneDisplay.textContent = formattedPhone;
-            }
-        }
-
-        // Función para formatear número de teléfono venezolano
-        function formatPhoneNumber(phone) {
-            const cleaned = phone.replace(/\D/g, '');
-            if (cleaned.length === 11) {
-                const code = cleaned.substring(0, 4);
-                const number = cleaned.substring(4);
-                return `(${code})-${number}`;
-            }
-            return phone;
-        }
-
-        {% if show_success %}
-        if (typeof Swal !== 'undefined') {
-            Swal.fire({
-                title: '¡Actualización Exitosa!',
-                text: 'Los datos de la institución han sido actualizados correctamente.',
-                icon: 'success',
-                confirmButtonColor: '#019577',
-                confirmButtonText: 'Aceptar'
-            });
-        }
-        {% endif %}
-    });
-</script>
+<script src="{{ url_for('static', filename='JS/institutions_detail.js') }}"></script>
 {% if not is_applicant %}
-<script src="{{ url_for('static', filename='JS/institution-toggle.js') }}?v={{ range(1000, 99999) | random }}"></script>
+<script src="{{ url_for('static', filename='JS/institution-toggle.js') }}?v=1"></script>
 {% endif %}
 {% endblock %}

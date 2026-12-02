@@ -4,7 +4,7 @@
 {% block title %}SAGES - Mi Perfil{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='CSS/profile.css') }}?v={{ range(1000, 9999) | random }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='CSS/profile.css') }}?v=1">
 <link rel="stylesheet" href="{{ url_for('static', filename='CSS/sweetalert2.min.css') }}">
 {% endblock %}
 
@@ -43,41 +43,6 @@
             </button>
         </nav>
     </header>
-
-    <!-- Notificaciones Flashed vía Modal SweetAlert2 -->
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        <script>
-            document.addEventListener('DOMContentLoaded', function() {
-                {% for category, message in messages %}
-                    let iconType = '{{ category }}';
-                    let titleText = 'Notificación';
-
-                    if (iconType === 'success') {
-                        titleText = '¡Éxito!';
-                    } else if (iconType === 'error' || iconType === 'danger') {
-                        iconType = 'error';
-                        titleText = '¡Atención!';
-                    } else if (iconType === 'warning') {
-                        titleText = 'Advertencia';
-                    } else {
-                        iconType = 'info';
-                    }
-
-                    if (typeof Swal !== 'undefined') {
-                        Swal.fire({
-                            title: titleText,
-                            text: {{ message | tojson }},
-                            icon: iconType,
-                            confirmButtonColor: '#007865',
-                            confirmButtonText: 'Aceptar'
-                        });
-                    }
-                {% endfor %}
-            });
-        </script>
-      {% endif %}
-    {% endwith %}
 
     <!-- ========================================================= -->
     <!-- PESTAÑA 1: INFORMACIÓN PERSONAL (DATOS FIJOS)            -->
@@ -436,4 +401,10 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', filename='JS/profile.js') }}"></script>
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+<script type="application/json" data-sages-flash>{{ {'messages': messages, 'confirmColor': '#007865', 'confirmText': 'Aceptar'} | tojson }}</script>
+<script src="{{ url_for('static', filename='JS/flash_alerts.js') }}"></script>
+    {% endif %}
+{% endwith %}
 {% endblock %}

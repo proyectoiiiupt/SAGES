@@ -453,3 +453,28 @@ input:checked + .slider:before {
     box-shadow: none;
 }
 
+/* Ajuste para contenedor de cédula y botón de desbloqueo en edición de usuario */
+.id-container {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.btn-unlock {
+    background: #f0ad4e;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: background 0.3s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-unlock:hover {
+    background: #e09b3d;
+}
+

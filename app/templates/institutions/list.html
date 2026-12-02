@@ -11,7 +11,7 @@ Solo accesible para usuarios con roles super_admin y state_admin.
 {% endblock %}
 
 {% block content %}
-<div class="institutions-container">
+<div class="institutions-container" data-user-role="{{ user_role }}">
     {# Encabezado de página con título y fecha actual #}
     {{ page_banner(title='Instituciones Educativas', icon='building') }}
     {% include "institutions/_flash_messages.html" %}
@@ -231,52 +231,8 @@ Solo accesible para usuarios con roles super_admin y state_admin.
         {% endif %}
     </div>
 </div>
+{% endblock %}
 
-<script>
-    let searchTimeout;
-
-    function debouncedSearch() {
-        // Limpiar el timeout anterior si existe
-        clearTimeout(searchTimeout);
-        // Establecer un nuevo timeout de 500ms
-        searchTimeout = setTimeout(updateFilters, 500);
-    }
-
-    function updateFilters(page = 1) {
-        const searchName = document.getElementById('search_name').value;
-        const institutionType = document.getElementById('institution_type').value;
-        const institutionDependency = document.getElementById('institution_dependency').value;
-        const status = document.getElementById('status').value;
-
-        let url = new URL(window.location.href);
-        url.searchParams.set('search_name', searchName);
-        url.searchParams.set('institution_type', institutionType);
-        url.searchParams.set('institution_dependency', institutionDependency);
-        url.searchParams.set('status', status);
-
-        {% if user_role == 'super_admin' %}
-        // Super_admin: manejar filtro state_id
-        const stateIdElement = document.getElementById('state_id');
-        if (stateIdElement) {
-            url.searchParams.set('state_id', stateIdElement.value);
-        }
-        url.searchParams.delete('parish_id');
-        {% else %}
-        // State_admin: solo manejar parish_id
-        const parishIdElement = document.getElementById('parish_id');
-        if (parishIdElement) {
-            url.searchParams.set('parish_id', parishIdElement.value);
-        }
-        url.searchParams.delete('state_id');
-        {% endif %}
-
-        url.searchParams.set('page', page);
-
-        window.location.href = url.toString();
-    }
-
-    function goToPage(page) {
-        updateFilters(page);
-    }
-</script>
+{% block extra_js %}
+<script src="{{ url_for('static', filename='JS/institutions_list_view.js') }}"></script>
 {% endblock %}

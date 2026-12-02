@@ -6,7 +6,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='CSS/sweetalert2.min.css') }}">
 <link rel="stylesheet"
-    href="{{ url_for('static', filename='CSS/configurations.css') }}?v={{ range(1000, 9999) | random }}">
+    href="{{ url_for('static', filename='CSS/configurations.css') }}?v=1">
 {% endblock %}
 
 {% block content %}
@@ -734,5 +734,5 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', filename='JS/sweetalert2.all.min.js') }}"></script>
-<script src="{{ url_for('static', filename='JS/configurations.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='JS/configurations.js') }}?v=1"></script>
 {% endblock %}

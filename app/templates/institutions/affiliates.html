@@ -165,73 +165,8 @@
         {% endif %}
     </div>
 </div>
+{% endblock %}
 
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        // Formatear cédulas
-        formatCedulas();
-
-        // Formatear teléfonos
-        formatPhones();
-    });
-
-    function formatCedulas() {
-        const cedulaCells = document.querySelectorAll('.cedula-cell');
-        cedulaCells.forEach(cell => {
-            const type = cell.getAttribute('data-type');
-            const number = cell.getAttribute('data-number');
-            const formattedNumber = formatIdentificationNumber(number);
-            cell.textContent = `${type}-${formattedNumber}`;
-        });
-    }
-
-    function formatIdentificationNumber(number) {
-        // Limpiar el número de posibles caracteres no numéricos
-        const cleanNumber = number.toString().replace(/\D/g, '');
-
-        // Verificar que tenga entre 7 y 8 dígitos
-        if (cleanNumber.length < 7 || cleanNumber.length > 8) {
-            return cleanNumber; // Si no está en el rango esperado, devolver sin formato
-        }
-
-        // Formatear según la longitud
-        if (cleanNumber.length === 7) {
-            // Formato: 1.234.567
-            return cleanNumber.replace(/^(\d{1})(\d{3})(\d{3})$/, '$1.$2.$3');
-        } else if (cleanNumber.length === 8) {
-            // Formato: 12.345.678
-            return cleanNumber.replace(/^(\d{2})(\d{3})(\d{3})$/, '$1.$2.$3');
-        }
-
-        return cleanNumber;
-    }
-
-    function formatPhones() {
-        const phoneCells = document.querySelectorAll('.phone-cell');
-        phoneCells.forEach(cell => {
-            const phone = cell.getAttribute('data-phone');
-            const formattedPhone = formatPhoneNumber(phone);
-            cell.textContent = formattedPhone;
-        });
-    }
-
-    function formatPhoneNumber(phone) {
-        // Limpiar el número de posibles caracteres no numéricos
-        const cleanPhone = phone.toString().replace(/\D/g, '');
-
-        // Verificar que tenga 11 dígitos (código de área + número de 7 dígitos)
-        if (cleanPhone.length !== 11) {
-            return phone; // Si no tiene 11 dígitos, devolver sin formato
-        }
-
-        // Formato: (0414)-1234567
-        return cleanPhone.replace(/^(\d{4})(\d{7})$/, '($1)-$2');
-    }
-
-    function goToPage(page) {
-        let url = new URL(window.location.href);
-        url.searchParams.set('page', page);
-        window.location.href = url.toString();
-    }
-</script>
+{% block extra_js %}
+<script src="{{ url_for('static', filename='JS/institutions_affiliates.js') }}"></script>
 {% endblock %}
