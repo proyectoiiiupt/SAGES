@@ -72,12 +72,25 @@ class BinnacleService:
         new_values: Optional[dict] = None,
         user_identifier: Optional[str] = None,
         session_instance: Optional[Session] = None,
-        user_id: Optional[int] = -1
+        user_id: Optional[int] = -1,
+        commit: bool = True
     ) -> Optional[Binnacle]:
         """
-        Crea un registro de auditoría asociado a la sesión activa (por defecto db.session).
-        Si ocurre dentro de un flush_hook, se debe pasar la 'session_instance' para 
-        evitar recursión o problemas de estado en SQLAlchemy.
+        Crea un registro de auditoría en sages.binnacle.
+
+        Contrato transaccional:
+        - Si se pasa ``session_instance`` (recomendado dentro de servicios de negocio y
+          obligatorio en ``before_flush_listener``): solo agrega el registro con
+          ``session_instance.add(log)`` sin ejecutar ``commit()`` ni ``rollback()``,
+          preservando la atomicidad de la transacción del llamador.
+        - Si ``session_instance`` es ``None`` y ``commit=False``: agrega el registro a
+          ``db.session`` sin confirmar, delegando el ``commit()`` al llamador.
+        - Si ``session_instance`` es ``None`` y ``commit=True`` (comportamiento por defecto
+          para retrocompatibilidad con endpoints de lectura/exportación y llamadas post-commit):
+          ejecuta ``db.session.add(log)`` y ``db.session.commit()`` (con ``rollback()`` si
+          falla). Evite usar este modo cuando existan cambios de negocio pendientes sin
+          confirmar en ``db.session``; en ese caso pase ``session_instance=db.session`` o
+          ``commit=False``.
         """
         context = get_audit_context()
 
@@ -107,9 +120,11 @@ class BinnacleService:
             session_id=context['session_id']
         )
 
-        # Si nos proveen una sesión explícita (ej. desde el before_flush listener)
-        if session_instance:
+        # Si nos proveen una sesión explícita (ej. desde el before_flush listener o servicio atómico)
+        if session_instance is not None:
             session_instance.add(log)
+        elif not commit:
+            db.session.add(log)
         else:
             try:
                 db.session.add(log)
