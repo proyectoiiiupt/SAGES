@@ -112,7 +112,7 @@ def audit_view():
         'current_page': 1,
         'item_count': len(logs),
     }
-    audit_modules = [m.value for m in AuditModule if m != AuditModule.SERVICES]
+    audit_modules = [m.value for m in AuditModule]
     audit_actions = [a.value for a in AuditAction]
     return render_template(
         'dashboard/audit_log.html',

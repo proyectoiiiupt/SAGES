@@ -1,5 +1,6 @@
 import os
 import io
+from html import escape as html_escape
 from datetime import timezone, datetime
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
@@ -117,9 +118,9 @@ def generate_receipt_ticket_pdf(request_obj) -> tuple[io.BytesIO, str]:
     
     inst_data = [
         [Paragraph("<b>DATOS DE LA INSTITUCIÓN EDUCATIVA</b>", bold_style), ""],
-        [Paragraph("<b>Nombre:</b>", normal_style), Paragraph(institution.institution_name, normal_style)],
-        [Paragraph("<b>Tipo de Institución:</b>", normal_style), Paragraph(inst_type_str, normal_style)],
-        [Paragraph("<b>Ubicación:</b>", normal_style), Paragraph(location_str, normal_style)],
+        [Paragraph("<b>Nombre:</b>", normal_style), Paragraph(html_escape(str((institution.institution_name if institution else '') or '')), normal_style)],
+        [Paragraph("<b>Tipo de Institución:</b>", normal_style), Paragraph(html_escape(str(inst_type_str or '')), normal_style)],
+        [Paragraph("<b>Ubicación:</b>", normal_style), Paragraph(html_escape(str(location_str or '')), normal_style)],
     ]
     inst_table = Table(inst_data, colWidths=[150, 350])
     inst_table.setStyle(TableStyle([
@@ -146,9 +147,9 @@ def generate_receipt_ticket_pdf(request_obj) -> tuple[io.BytesIO, str]:
     id_data = [
         [Paragraph("<b>DATOS DE SOLICITUD</b>", bold_style), ""],
         [Paragraph("<b>Condición de Trámite:</b>", normal_style), Paragraph("<b>Solicitud Registrada en Plataforma</b>", normal_style)],
-        [Paragraph("<b>Solicitante:</b>", normal_style), Paragraph(requester_name, normal_style)],
+        [Paragraph("<b>Solicitante:</b>", normal_style), Paragraph(html_escape(str(requester_name or '')), normal_style)],
         [Paragraph("<b>Fecha de Radicación:</b>", normal_style), Paragraph(date_str, normal_style)],
-        [Paragraph("<b>Estatus Actual:</b>", normal_style), Paragraph(request_obj.status.status_name, normal_style)]
+        [Paragraph("<b>Estatus Actual:</b>", normal_style), Paragraph(html_escape(str((request_obj.status.status_name if request_obj.status else '') or '')), normal_style)]
     ]
     id_table = Table(id_data, colWidths=[150, 350])
     id_table.setStyle(TableStyle([
@@ -164,9 +165,9 @@ def generate_receipt_ticket_pdf(request_obj) -> tuple[io.BytesIO, str]:
     # 10. Datos del Requerimiento Pedagógico (Sección 3)
     req_data = [
         [Paragraph("<b>REQUERIMIENTO PEDAGÓGICO</b>", bold_style), ""],
-        [Paragraph("<b>Módulo Rector:</b>", normal_style), Paragraph(module.name, normal_style)],
-        [Paragraph("<b>Tema Formativo:</b>", normal_style), Paragraph(training.name, normal_style)],
-        [Paragraph("<b>Justificación de la Solicitud:</b>", normal_style), Paragraph(request_obj.description, normal_style)],
+        [Paragraph("<b>Módulo Rector:</b>", normal_style), Paragraph(html_escape(str((module.name if module else '') or '')), normal_style)],
+        [Paragraph("<b>Tema Formativo:</b>", normal_style), Paragraph(html_escape(str((training.name if training else '') or '')), normal_style)],
+        [Paragraph("<b>Justificación de la Solicitud:</b>", normal_style), Paragraph(html_escape(str(request_obj.description or '')), normal_style)],
     ]
     req_table = Table(req_data, colWidths=[150, 350])
     req_table.setStyle(TableStyle([
@@ -232,7 +233,6 @@ def generate_completion_report_pdf(request_obj_or_id) -> io.BytesIO:
     Retorna flujo binario io.BytesIO listo para descarga inmediata.
     """
     from sqlalchemy.orm import joinedload
-    from html import escape as html_escape
     import re as _re
     from app.models.request_model import Request
     from app.models.training_model import Training
