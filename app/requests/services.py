@@ -641,7 +641,7 @@ def cancel_training_request(request_id: int, user: User, reason_id: int, justifi
         req.historical = True
 
         # 8. Asentar traza institucional en sages.request_trackings
-        actor_name = f"{user.person.first_name} {user.person.last_name}".strip() if user.person else user.username
+        actor_name = f"{user.person.first_name} {user.person.last_name}".strip() if user.person else user.user_name
         if justification_type == 'CANCELACION_ADMIN':
             tracking_message = (
                 f"La Coordinación de CORPOELEC ({actor_name}) ha cancelado administrativamente la solicitud. "
@@ -1861,7 +1861,7 @@ def reschedule_training_session(
 
         # 10. Asentar hito transversal en sages.requests_trackings
         formatted_date = parsed_date.strftime("%d/%m/%Y")
-        actor_name = f"{admin_user.person.first_name} {admin_user.person.last_name}".strip() if admin_user.person else admin_user.username
+        actor_name = f"{admin_user.person.first_name} {admin_user.person.last_name}".strip() if admin_user.person else admin_user.user_name
         tracking_msg = (
             f"Jornada formativa reprogramada para el día {formatted_date} por {actor_name}. "
             f"Motivo: {reason.name}. Explicación técnica: {clean_justification}"
