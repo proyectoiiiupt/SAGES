@@ -2,7 +2,7 @@
 Rutas del Módulo de Dashboard (Panel Administrativo)
 Controla la visualización de los indicadores y métricas del sistema.
 """
-from flask import render_template, flash, current_app
+from flask import render_template, flash, current_app, request
 from flask_login import login_required, current_user
 from flask_limiter.errors import RateLimitExceeded
 from app.dashboard import dashboard_bp
@@ -18,13 +18,39 @@ from app.models import Request, Training
 
 @dashboard_bp.errorhandler(RateLimitExceeded)
 def handle_dashboard_rate_limit(e):
-    """Retorna respuesta JSON uniforme (HTTP 429) ante exceso de consultas en el módulo."""
+    """
+    Retorna JSON HTTP 429 en endpoints API (/dashboard/api/*) o peticiones AJAX/JSON,
+    y renderiza la vista HTML con mensaje flash (HTTP 429) en vistas de navegador sin
+    bucle de redirección ni consultas adicionales a base de datos.
+    """
     msg = 'Demasiadas consultas al panel administrativo. Espere un minuto.'
-    return jsonify({
-        'success': False,
-        'error': msg,
-        'message': msg
-    }), 429
+    wants_json = (
+        request.path.startswith('/dashboard/api/')
+        or request.is_json
+        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or (request.accept_mimetypes.accept_json and not request.accept_mimetypes.accept_html)
+    )
+    if wants_json:
+        return jsonify({
+            'success': False,
+            'error': msg,
+            'message': msg
+        }), 429
+
+    flash(msg, 'warning')
+    return render_template('dashboard/dashboard.html', metrics={
+        'total_requests': 0,
+        'active_users': 0,
+        'resolution_rate': 0,
+        'pending_requests': 0,
+        'attended_requests': 0,
+        'in_process_requests': 0,
+        'planned_requests': 0,
+        'jurisdiction_label': "Panel Administrativo",
+        'is_super_admin': False,
+        'user_state': None,
+        'jurisdiction_summary': []
+    }, logs=[]), 429
 
 
 @dashboard_bp.route('/', methods=['GET'], strict_slashes=False)
