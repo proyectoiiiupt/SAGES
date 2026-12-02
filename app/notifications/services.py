@@ -13,10 +13,16 @@ from app.models.parish_model import Parish
 from app.models.municipality_model import Municipality
 from app.models.institution_model import Institution
 from app.models.person_model import Person
+from app.models.status_model import Status
 from app.notifications.enums import NotificationEvent, NotificationType
 from app.notifications.templates_map import resolve_notification_payload
 
 class NotificationService:
+    @staticmethod
+    def _get_active_status_id(session) -> Optional[int]:
+        """Resuelve dinámicamente el ID del estado Activo (STAT-001)."""
+        return session.query(Status.id).filter(Status.status_code == 'STAT-001').scalar()
+
     @staticmethod
     def generate_notification_code() -> str:
         """Genera un código único institucional NOTIF-XXXXXX."""
@@ -117,18 +123,22 @@ class NotificationService:
     ) -> List[Notification]:
         """
         Notificación dirigida por rol y ámbito territorial.
-        Filtra cuentas activas (User.status_id == 1). Si se provee state_id, resuelve
+        Filtra cuentas activas (Status.status_code == 'STAT-001'). Si se provee state_id, resuelve
         geográficamente a los state_admin por sede o a los applicant por institución.
         """
         session = db_session or db.session
         try:
+            active_status_id = NotificationService._get_active_status_id(session)
+            if active_status_id is None:
+                return []
+
             query = session.query(User).join(
                 RoleUser, User.id == RoleUser.user_id
             ).join(
                 Role, Role.id == RoleUser.role_id
             ).filter(
                 func.lower(Role.name) == role_name.lower(),
-                User.status_id == 1
+                User.status_id == active_status_id
             )
             
             if exclude_user_id:
@@ -143,7 +153,7 @@ class NotificationService:
                         .join(Parish, Place.parish_id == Parish.id)
                         .join(Municipality, Parish.municipality_id == Municipality.id)
                         .filter(
-                            CompanyStaff.status_id == 1,
+                            CompanyStaff.status_id == active_status_id,
                             Municipality.state_id == state_id
                         )
                     )
@@ -154,7 +164,10 @@ class NotificationService:
                         .join(Institution, InstitutionalStaff.institution_id == Institution.id)
                         .join(Parish, Institution.parish_id == Parish.id)
                         .join(Municipality, Parish.municipality_id == Municipality.id)
-                        .filter(Municipality.state_id == state_id)
+                        .filter(
+                            InstitutionalStaff.status_id == active_status_id,
+                            Municipality.state_id == state_id
+                        )
                     )
                 
             users = query.distinct().all()
@@ -206,13 +219,18 @@ class NotificationService:
         """
         session = db_session or db.session
         try:
+            active_status_id = NotificationService._get_active_status_id(session)
+            if active_status_id is None:
+                return []
+
             query = session.query(User).join(
                 Person, User.person_id == Person.id
             ).join(
                 InstitutionalStaff, InstitutionalStaff.person_id == Person.id
             ).filter(
                 InstitutionalStaff.institution_id == institution_id,
-                User.status_id == 1
+                InstitutionalStaff.status_id == active_status_id,
+                User.status_id == active_status_id
             )
             
             if exclude_user_id:
@@ -267,14 +285,18 @@ class NotificationService:
         """
         session = db_session or db.session
         try:
+            active_status_id = NotificationService._get_active_status_id(session)
+            if active_status_id is None:
+                return []
+
             query = session.query(User).join(
                 Person, User.person_id == Person.id
             ).join(
                 CompanyStaff, CompanyStaff.person_id == Person.id
             ).filter(
                 CompanyStaff.place_id == place_id,
-                CompanyStaff.status_id == 1,
-                User.status_id == 1
+                CompanyStaff.status_id == active_status_id,
+                User.status_id == active_status_id
             )
 
             if exclude_user_id:
