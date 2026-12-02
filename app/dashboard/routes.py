@@ -2,18 +2,18 @@
 Rutas del Módulo de Dashboard (Panel Administrativo)
 Controla la visualización de los indicadores y métricas del sistema.
 """
-from flask import render_template, flash, current_app, request
+from flask import current_app, flash, jsonify, render_template, request
 from flask_login import login_required, current_user
 from flask_limiter.errors import RateLimitExceeded
 from app.dashboard import dashboard_bp
-from app.dashboard.services import get_dashboard_indicators, get_audit_logs
+from app.dashboard.services import (
+    get_audit_logs,
+    get_dashboard_indicators,
+    get_map_states_distribution,
+    get_state_demand_details,
+)
 from app.decorators import role_required, check_permissions
-from flask import jsonify
-from datetime import datetime, timedelta
-from sqlalchemy import func
-from app import db
 from app.extensions import limiter
-from app.models import Request, Training
 
 
 @dashboard_bp.errorhandler(RateLimitExceeded)
@@ -127,11 +127,6 @@ def audit_view():
 # ─────────────────────────────────────────────────────────────
 # BLOQUE MAPA GEOGRÁFICO NACIONAL (Exclusivo super_admin)
 # ─────────────────────────────────────────────────────────────
-
-from app.dashboard.services import (
-    get_map_states_distribution,
-    get_state_demand_details
-)
 
 
 @dashboard_bp.route('/api/map/states', methods=['GET'])
