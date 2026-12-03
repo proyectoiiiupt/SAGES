@@ -7,6 +7,7 @@ from app.utils.password_utils import PASSWORD_REGEX_PATTERN
 
 _PHONE_RE  = re.compile(r'^\+?[\d\s\-]{7,20}$')
 _CEDULA_RE = re.compile(r'^[VEve]-\d{7,8}$')
+MAX_NAME_LEN = 100
 
 def validate_venezuelan_phone(optional: bool = False):
     def _validator(form, field):
@@ -34,29 +35,40 @@ def validate_cedula_number():
 
 class UserUpdateForm(FlaskForm):
     
-    identification_number = StringField('Cédula', validators=[Optional()])
+    identification_number = StringField(
+        'Cédula',
+        filters=[lambda x: re.sub(r'\D', '', x) if x else x],
+        validators=[
+            Optional(),
+            Length(min=7, max=8, message="La cédula debe tener entre 7 y 8 dígitos.")
+        ]
+    )
     
     first_name = StringField('Primer Nombre', validators=[
-        DataRequired(message="El primer nombre es obligatorio."), 
+        DataRequired(message="El primer nombre es obligatorio."),
+        Length(max=MAX_NAME_LEN, message="El primer nombre no puede superar los 100 caracteres."),
         Regexp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$', message="Solo se permiten letras y espacios.")
     ])
     
     second_name = StringField('Segundo Nombre', 
         filters=[lambda x: None if (not x or str(x).strip().lower() in ('', 'none', 'null', 'n/a', 's/d')) else str(x).strip()],
         validators=[
-        Optional(), 
+        Optional(),
+        Length(max=MAX_NAME_LEN, message="El segundo nombre no puede superar los 100 caracteres."),
         Regexp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$', message="Solo se permiten letras y espacios.")
     ])
     
     last_name = StringField('Primer Apellido', validators=[
-        DataRequired(message="El primer apellido es obligatorio."), 
+        DataRequired(message="El primer apellido es obligatorio."),
+        Length(max=MAX_NAME_LEN, message="El primer apellido no puede superar los 100 caracteres."),
         Regexp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$', message="Solo se permiten letras y espacios.")
     ])
     
     middle_name = StringField('Segundo Apellido', 
         filters=[lambda x: None if (not x or str(x).strip().lower() in ('', 'none', 'null', 'n/a', 's/d')) else str(x).strip()],
         validators=[
-        Optional(), 
+        Optional(),
+        Length(max=MAX_NAME_LEN, message="El segundo apellido no puede superar los 100 caracteres."),
         Regexp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$', message="Solo se permiten letras y espacios.")
     ])
     
@@ -141,26 +153,30 @@ class AdminUserRegisterForm(FlaskForm):
     ])
     
     first_name = StringField('Primer Nombre', validators=[
-        DataRequired(message="El primer nombre es obligatorio."), 
+        DataRequired(message="El primer nombre es obligatorio."),
+        Length(max=MAX_NAME_LEN, message="El primer nombre no puede superar los 100 caracteres."),
         Regexp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$', message="Solo se permiten letras y espacios.")
     ])
     
     second_name = StringField('Segundo Nombre', 
         filters=[lambda x: None if (not x or str(x).strip().lower() in ('', 'none', 'null', 'n/a', 's/d')) else str(x).strip()],
         validators=[
-        Optional(), 
+        Optional(),
+        Length(max=MAX_NAME_LEN, message="El segundo nombre no puede superar los 100 caracteres."),
         Regexp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$', message="Solo se permiten letras y espacios.")
     ])
     
     last_name = StringField('Primer Apellido', validators=[
-        DataRequired(message="El primer apellido es obligatorio."), 
+        DataRequired(message="El primer apellido es obligatorio."),
+        Length(max=MAX_NAME_LEN, message="El primer apellido no puede superar los 100 caracteres."),
         Regexp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$', message="Solo se permiten letras y espacios.")
     ])
     
     middle_name = StringField('Segundo Apellido', 
         filters=[lambda x: None if (not x or str(x).strip().lower() in ('', 'none', 'null', 'n/a', 's/d')) else str(x).strip()],
         validators=[
-        Optional(), 
+        Optional(),
+        Length(max=MAX_NAME_LEN, message="El segundo apellido no puede superar los 100 caracteres."),
         Regexp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$', message="Solo se permiten letras y espacios.")
     ])
     
