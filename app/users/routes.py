@@ -70,11 +70,21 @@ def list_users():
         current_app.logger.error("[PURGE ERROR]", exc_info=True)
 
     page = request.args.get('page', 1, type=int)
+    default_state_id = get_user_state_id(current_user) if user_role == 'super_admin' else None
+    if user_role == 'super_admin':
+        if 'state' not in request.args:
+            state_filter_val = str(default_state_id) if default_state_id else 'all'
+        else:
+            raw_state = request.args.get('state', '').strip()
+            state_filter_val = raw_state if raw_state.isdigit() else 'all'
+    else:
+        state_filter_val = request.args.get('state', '')
+
     filters = {
         'search': request.args.get('search', '').strip(),
         'role': request.args.get('role', ''),
         'status': request.args.get('status', ''),
-        'state': request.args.get('state', ''),
+        'state': state_filter_val,
         'municipality': request.args.get('municipality', ''),
         'parish': request.args.get('parish', '')
     }
@@ -108,7 +118,8 @@ def list_users():
         db_roles=list_data['db_roles'],
         db_states=list_data['db_states'],
         db_municipalities=list_data['db_municipalities'],
-        db_parishes=list_data['db_parishes']
+        db_parishes=list_data['db_parishes'],
+        default_state_id=default_state_id
     )
 
 @users_bp.route('/view/<int:user_id>', methods=['GET'])
@@ -582,6 +593,24 @@ def list_requests():
     page = request.args.get('page', 1, type=int)
     search_query = request.args.get('search', '').strip()
 
+    default_state_id = get_user_state_id(current_user) if user_role == 'super_admin' else None
+    selected_state_id = None
+    state_filter_val = 'all'
+    if user_role == 'super_admin':
+        if 'state_id' not in request.args:
+            selected_state_id = default_state_id
+            state_filter_val = str(default_state_id) if default_state_id else 'all'
+        else:
+            raw_state = request.args.get('state_id', '').strip()
+            if raw_state.isdigit():
+                selected_state_id = int(raw_state)
+                state_filter_val = raw_state
+            else:
+                selected_state_id = None
+                state_filter_val = 'all'
+
+    states = State.query.order_by(State.name.asc()).all() if user_role == 'super_admin' else []
+
     if not status_pending:
         pagination = None
         pending_requests = []
@@ -606,6 +635,13 @@ def list_requests():
                     .join(Municipality, Parish.municipality_id == Municipality.id)
                     .filter(Municipality.state_id == admin_state_id)
                 )
+        elif user_role == 'super_admin' and selected_state_id:
+            query = (
+                query
+                .join(Parish, Institution.parish_id == Parish.id)
+                .join(Municipality, Parish.municipality_id == Municipality.id)
+                .filter(Municipality.state_id == selected_state_id)
+            )
 
         if search_query:
             clean_digits = ''.join(filter(str.isdigit, search_query))
@@ -630,7 +666,10 @@ def list_requests():
         requests=pending_requests,
         pagination=pagination,
         search=search_query,
-        current_role=user_role
+        current_role=user_role,
+        states=states,
+        state_id=state_filter_val,
+        default_state_id=default_state_id
     )
 
 @users_bp.route('/descargar_evidencia/<path:filename>')

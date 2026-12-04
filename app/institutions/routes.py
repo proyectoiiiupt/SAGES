@@ -72,10 +72,16 @@ def list_institutions():
                     is_super_admin = True
                     break
         
+        default_state_id = None
         if not is_super_admin:
             user_state_info = get_user_state_info(current_user)
             if user_state_info:
                 filters['state_id'] = user_state_info['state_id']
+        else:
+            user_state_info = get_user_state_info(current_user)
+            default_state_id = user_state_info['state_id'] if user_state_info else None
+            if 'state_id' not in request.args and default_state_id:
+                filters['state_id'] = default_state_id
 
         page = max(1, request.args.get('page', 1, type=int))
         per_page = 10
@@ -87,7 +93,9 @@ def list_institutions():
                              institutions=pagination_data['institutions'],
                              pagination=pagination_data,
                              filter_options=filter_options,
-                             current_filters=filters)
+                             current_filters=filters,
+                             is_super_admin=is_super_admin,
+                             default_state_id=default_state_id)
     except Exception as e:
         current_app.logger.error("Error en list_institutions", exc_info=True)
         flash("Error al cargar las instituciones", 'danger')

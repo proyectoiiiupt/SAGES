@@ -1913,12 +1913,22 @@ def state_admin_history():
     user_roles = [assoc.role.name for assoc in current_user.roles_assoc] if current_user.roles_assoc else []
     is_super_admin = 'super_admin' in user_roles
 
+    default_state_id = get_admin_state_id(current_user) if is_super_admin else None
+    if is_super_admin:
+        if 'state_id' not in request.args:
+            state_filter_val = str(default_state_id) if default_state_id else 'all'
+        else:
+            raw_state = request.args.get('state_id', '').strip()
+            state_filter_val = raw_state if raw_state.isdigit() else 'all'
+    else:
+        state_filter_val = request.args.get('state_id', '')
+
     page = request.args.get('page', 1, type=int)
     filters = {
         'search': request.args.get('search', ''),
         'status': request.args.get('status', ''),
         'municipality_id': request.args.get('municipality_id', ''),
-        'state_id': request.args.get('state_id', ''),
+        'state_id': state_filter_val,
         'date_from': request.args.get('date_from', ''),
         'date_to': request.args.get('date_to', '')
     }
@@ -1946,7 +1956,8 @@ def state_admin_history():
         statuses=statuses,
         municipalities=municipalities,
         states=states,
-        is_super_admin=is_super_admin
+        is_super_admin=is_super_admin,
+        default_state_id=default_state_id
     )
 
 

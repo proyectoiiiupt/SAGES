@@ -56,9 +56,9 @@
                 </select>
 
                 <select name="state" class="monitoring-select" aria-label="Filtrar por Estado">
-                    <option value="">Todos los Estados</option>
+                    <option value="all" {% if filters.state == 'all' or not filters.state %}selected{% endif %}>Todos los Estados (Nacional)</option>
                     {% for s in db_states %}
-                        <option value="{{ s.id }}" {% if filters.state == s.id|string %}selected{% endif %}>{{ s.name | title }}</option>
+                        <option value="{{ s.id }}" {% if filters.state == s.id|string %}selected{% endif %}>{{ s.name | title }} {% if default_state_id and default_state_id == s.id %}(Sede){% endif %}</option>
                     {% endfor %}
                 </select>
             {% elif current_role == 'state_admin' %}
@@ -86,7 +86,7 @@
                 <option value="STAT-006" {% if filters.status == 'STAT-006' or filters.status == '6' %}selected{% endif %}>Pendiente</option>
             </select>
 
-            <a href="{{ url_for('users.list_users') }}" class="btn-filter-clear" id="btn-clear-filters">
+            <a href="{{ url_for('users.list_users', state='all' if current_role == 'super_admin' else None) }}" class="btn-filter-clear" id="btn-clear-filters">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polyline points="1 4 1 10 7 10"></polyline>
                     <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>

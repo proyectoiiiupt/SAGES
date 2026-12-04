@@ -55,12 +55,12 @@
             {% if is_super_admin %}
             {# Selector Nacional de Estados #}
             <select name="state_id" id="state-select"
-                class="monitoring-select {% if filters.state_id %}highlighted-corporate{% endif %}"
+                class="monitoring-select {% if filters.state_id and filters.state_id != 'all' %}highlighted-corporate{% endif %}"
                 aria-label="Filtrar por Estado">
-                <option value="">Todos los Estados</option>
+                <option value="all" {% if filters.state_id == 'all' or not filters.state_id %}selected{% endif %}>Todos los Estados (Nacional)</option>
                 {% for st_geo in states %}
                 <option value="{{ st_geo.id }}" {% if filters.state_id|string==st_geo.id|string %}selected{% endif %}>
-                    {{ st_geo.name }}
+                    {{ st_geo.name }} {% if default_state_id and default_state_id == st_geo.id %}(Sede){% endif %}
                 </option>
                 {% endfor %}
             </select>
@@ -88,7 +88,7 @@
             </select>
 
             {# Botón para limpiar todos los filtros #}
-            <a href="{{ url_for('requests.state_admin_history') }}" class="btn-filter-clear" id="btn-clear-filters">
+            <a href="{{ url_for('requests.state_admin_history', state_id='all' if is_super_admin else None) }}" class="btn-filter-clear" id="btn-clear-filters">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                     stroke-linejoin="round">
                     <polyline points="1 4 1 10 7 10"></polyline>
@@ -212,7 +212,7 @@
                                     jurisdicción territorial.
                                     {% endif %}
                                 </p>
-                                <a href="{{ url_for('requests.state_admin_history') }}" class="btn-filter-clear"
+                                <a href="{{ url_for('requests.state_admin_history', state_id='all' if is_super_admin else None) }}" class="btn-filter-clear"
                                     style="margin-top: 14px; display: inline-flex;">Restablecer Filtros</a>
                             </div>
                         </td>

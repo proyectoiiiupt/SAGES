@@ -63,11 +63,11 @@ Solo accesible para usuarios con roles super_admin y state_admin.
                     {% if user_role == 'super_admin' %}
                     <div class="filter-group">
                         <select name="state_id" id="state_id" onchange="this.form.submit()">
-                            <option value="">Estado</option>
+                            <option value="all" {% if not current_filters.state_id %}selected{% endif %}>Todos los Estados (Nacional)</option>
                             {% for state in filter_options.states %}
                             <option value="{{ state.id }}" {% if current_filters.state_id==state.id %}selected{% endif
                                 %}>
-                                {{ state.name }}
+                                {{ state.name }} {% if default_state_id and default_state_id == state.id %}(Sede){% endif %}
                             </option>
                             {% endfor %}
                         </select>
@@ -101,7 +101,7 @@ Solo accesible para usuarios con roles super_admin y state_admin.
 
                     {# Botón para limpiar todos los filtros #}
                     <div class="filter-actions">
-                        <a href="{{ url_for('institutions.list_institutions') }}" class="btn-clear">Limpiar</a>
+                        <a href="{{ url_for('institutions.list_institutions', state_id='all' if is_super_admin else None) }}" class="btn-clear">Limpiar</a>
                     </div>
                 </div>
             </form>

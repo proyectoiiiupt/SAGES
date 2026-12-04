@@ -32,6 +32,14 @@
                 </svg>
                 <input type="text" name="search" class="monitoring-search-input search-input" placeholder="Buscar por cédula, nombre, institución..." value="{{ search or '' }}" autocomplete="off" aria-label="Buscar por cédula, nombre o institución">
             </div>
+            {% if current_role == 'super_admin' %}
+            <select name="state_id" class="monitoring-select" onchange="this.form.submit()" aria-label="Filtrar por Estado">
+                <option value="all" {% if state_id == 'all' or not state_id %}selected{% endif %}>Todos los Estados (Nacional)</option>
+                {% for st in states %}
+                    <option value="{{ st.id }}" {% if state_id == st.id|string %}selected{% endif %}>{{ st.name | title }} {% if default_state_id and default_state_id == st.id %}(Sede){% endif %}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
             <button type="submit" class="btn-filter-clear" style="background: #1c3d73; color: #ffffff; border-color: #1c3d73; cursor: pointer;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="11" cy="11" r="8"></circle>
@@ -39,8 +47,8 @@
                 </svg>
                 Buscar
             </button>
-            {% if search %}
-                <a href="{{ url_for('users.list_requests') }}" class="btn-filter-clear">
+            {% if search or (current_role == 'super_admin' and state_id and state_id != 'all') %}
+                <a href="{{ url_for('users.list_requests', state_id='all' if current_role == 'super_admin' else None) }}" class="btn-filter-clear">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="1 4 1 10 7 10"></polyline>
                         <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
