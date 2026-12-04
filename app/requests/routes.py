@@ -203,11 +203,24 @@ def check_duplicity():
     from flask import request, jsonify
     from app.requests.services import check_request_duplicity
     
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({'error': 'training_id inválido'}), 400
+
     training_id = data.get('training_id')
-    
-    if not training_id:
+    if training_id is None or training_id == '':
         return jsonify({'error': 'training_id requerido'}), 400
+
+    if isinstance(training_id, bool):
+        return jsonify({'error': 'training_id inválido'}), 400
+
+    try:
+        training_id_int = int(training_id)
+    except (ValueError, TypeError):
+        return jsonify({'error': 'training_id inválido'}), 400
+
+    if training_id_int <= 0:
+        return jsonify({'error': 'training_id inválido'}), 400
         
     user = User.query.get(current_user.id)
     if not user or not user.person or not user.person.institutional_staff:
@@ -216,7 +229,7 @@ def check_duplicity():
     institution_id = user.person.institutional_staff[0].institution_id
     
     # Invocamos la lógica de servicio arquitectónicamente correcta
-    result = check_request_duplicity(institution_id, int(training_id))
+    result = check_request_duplicity(institution_id, training_id_int)
     return jsonify(result), 200
 
 # ---------------------------------------------------------------------------

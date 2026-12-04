@@ -5080,7 +5080,8 @@ def attach_request_evidence(request_id: int, file_obj, user) -> tuple:
             evidence_data = save_evidence_file(
                 file_obj=file_obj,
                 sub_folder=sub_folder,
-                custom_name=custom_name
+                custom_name=custom_name,
+                max_size=5 * 1024 * 1024
             )
         except FileValidationError as fve:
             return False, str(fve), {}, 400
