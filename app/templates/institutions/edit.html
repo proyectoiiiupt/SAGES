@@ -260,7 +260,7 @@
                     <div class="form-row form-row-2">
                         <div class="form-group">
                             <label for="phone">Teléfono Institucional:</label>
-                            {{ form.phone(placeholder="(0212)-1234567 o +58 212 1234567") }}
+                            {{ form.phone(placeholder="(0212)-1234567", maxlength="14", inputmode="numeric", autocomplete="tel") }}
                             {% if form.phone.errors %}
                                 <span class="error-message">{{ form.phone.errors[0] }}</span>
                             {% endif %}

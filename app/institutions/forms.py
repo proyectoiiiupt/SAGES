@@ -12,11 +12,11 @@ from flask_wtf import FlaskForm
 from wtforms import StringField, SelectField, TextAreaField, SelectMultipleField
 from wtforms.validators import DataRequired, Length, Regexp, Optional, ValidationError
 
-_PHONE_RE = re.compile(r'^\+?[\d\s\-]{7,20}$')
+_PHONE_RE = re.compile(r'^\d{11}$')
 
 
 def validate_venezuelan_phone(optional: bool = True):
-    """Valida formato de número telefónico nacional o internacional."""
+    """Valida formato de número telefónico institucional (11 dígitos numéricos exactos)."""
     def _validator(form, field):
         value = (field.data or '').strip()
         if not value:
@@ -25,7 +25,7 @@ def validate_venezuelan_phone(optional: bool = True):
             raise ValidationError(f'"{field.label.text}" es obligatorio.')
         if not _PHONE_RE.match(value):
             raise ValidationError(
-                f'"{field.label.text}" tiene un formato inválido (Ej: 0414-1234567 o +58 212 1234567).'
+                f'"{field.label.text}" debe contener exactamente 11 dígitos numéricos (Ej: 02121234567).'
             )
     return _validator
 

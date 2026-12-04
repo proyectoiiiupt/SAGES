@@ -58,6 +58,25 @@ document.addEventListener('DOMContentLoaded', function() {
     const institutionNameInput = document.getElementById('institution_name');
     const addressInput = document.getElementById('address');
     const phoneInput = document.getElementById('phone');
+
+    function formatPhoneMask(raw) {
+        let val = (raw || '').replace(/\D/g, '').substring(0, 11);
+        if (val.length > 4) {
+            val = `(${val.substring(0, 4)})-${val.substring(4)}`;
+        } else if (val.length > 0) {
+            val = `(${val}`;
+        }
+        return val;
+    }
+
+    if (phoneInput) {
+        if (phoneInput.value) {
+            phoneInput.value = formatPhoneMask(phoneInput.value);
+        }
+        phoneInput.addEventListener('input', function () {
+            this.value = formatPhoneMask(this.value);
+        });
+    }
     const institutionTypeSelect = document.getElementById('institution_type');
     const institutionScopeSelect = document.getElementById('institution_scope');
     const institutionDependencySelect = document.getElementById('institution_dependency');
@@ -485,6 +504,19 @@ document.addEventListener('DOMContentLoaded', function() {
     if (form) {
         form.addEventListener('submit', function(e) {
             e.preventDefault();
+
+            if (phoneInput) {
+                const phoneDigits = phoneInput.value.replace(/\D/g, '');
+                if (phoneDigits.length > 0 && phoneDigits.length !== 11) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Teléfono incompleto',
+                        text: 'El teléfono institucional debe tener exactamente 11 dígitos numéricos (ej: 02121234567).',
+                        confirmButtonColor: '#1c3d73'
+                    }).then(() => phoneInput.focus());
+                    return;
+                }
+            }
             
             const currentName = institutionNameInput ? institutionNameInput.value.trim() : '';
             const currentType = institutionTypeSelect ? institutionTypeSelect.value : '';
@@ -508,6 +540,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 showLoaderOnConfirm: true
             }).then((result) => {
                 if (result.isConfirmed) {
+                    if (phoneInput) {
+                        phoneInput.value = phoneInput.value.replace(/\D/g, '').substring(0, 11);
+                    }
                     form.submit();
                 }
             });

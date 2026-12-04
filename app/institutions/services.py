@@ -648,16 +648,12 @@ def validate_institution_data(institution_data, is_admin=False, user_role=None, 
     """
     errors = {}
     
-    # 1. Teléfono institucional (opcional, aplicable a todos los roles)
+    # 1. Teléfono institucional (opcional, 11 dígitos numéricos exactos)
     if 'phone' in institution_data:
         phone = (institution_data['phone'] or '').strip()
         if phone:
-            if len(phone) < 7:
-                errors['phone'] = 'El teléfono debe tener al menos 7 caracteres'
-            elif len(phone) > 20:
-                errors['phone'] = 'El teléfono no puede exceder 20 caracteres'
-            elif not re.match(r'^\+?[\d\s\-]{7,20}$', phone):
-                errors['phone'] = 'Formato de teléfono inválido (ej: 0414-1234567 o +58 212 1234567)'
+            if not re.match(r'^\d{11}$', phone):
+                errors['phone'] = 'El teléfono debe contener exactamente 11 dígitos numéricos (ej: 02121234567)'
 
     # 2. Dirección detallada (min 10, max 500, unificado con forms.py)
     if 'address' in institution_data:
