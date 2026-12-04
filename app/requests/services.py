@@ -2113,6 +2113,7 @@ def get_national_monitoring_data(
     search: str | None = None,
     module_id: int | None = None,
     status_id: int | str | None = None,
+    traffic_light: str | None = None,
     page: int = 1,
     per_page: int = 10
 ) -> dict:
@@ -2210,7 +2211,8 @@ def get_national_monitoring_data(
             .joinedload(Institution.parish).joinedload(Parish.municipality).joinedload(Municipality.state),
         joinedload(Request.institutional_staff).joinedload(InstitutionalStaff.person),
         joinedload(Request.attended_by).joinedload(User.person),
-        joinedload(Request.plannings)
+        joinedload(Request.plannings),
+        joinedload(Request.justifications)
     )
 
     # Filtro Territorial
@@ -2240,25 +2242,54 @@ def get_national_monitoring_data(
         elif isinstance(status_id, str) and status_id.startswith('STAT-'):
             query = query.filter(Status.status_code == status_id)
 
-    # Ordenamiento: Solicitudes en riesgo primero, luego por created_at DESC
+    # Ordenamiento por Semáforo de Prioridad Estricto (alineado con Gestión Estadal)
     risk_order = case(
-        (Status.status_code.in_(['STAT-003', 'STAT-004']), 1),
-        (Status.status_code == 'STAT-006', 2),
-        (Status.status_code == 'STAT-005', 3),
-        (Status.status_code == 'STAT-007', 4),
-        else_=5
+        (Status.status_code == 'STAT-003', 1),
+        (Status.status_code.in_(['STAT-004', 'STAT-005', 'STAT-006']), 2),
+        (Status.status_code.in_(['STAT-007', 'STAT-008', 'STAT-009']), 3),
+        else_=4
     )
-    query = query.order_by(risk_order.asc(), Request.created_at.desc())
+    query = query.order_by(risk_order.asc(), Request.created_at.asc())
 
     # Cota de Paginación Defensiva
     safe_page = max(1, page) if isinstance(page, int) else 1
     safe_per_page = min(max(1, per_page), 50) if isinstance(per_page, int) else 10
+    now_local = to_caracas_time(now_dt)
 
-    pagination = query.paginate(page=safe_page, per_page=safe_per_page, error_out=False)
+    def _decorate_monitoring_request(req_obj: Request) -> None:
+        req_obj.traffic_light = _evaluate_traffic_light(req_obj, now_dt)
+        sla_eval = evaluate_request_sla(req_obj, now_local=now_local)
+        _apply_detail_traffic_light(req_obj, sla_eval, now_local)
 
-    # Evaluación dinámica del semáforo para cada elemento retornado
-    for req in pagination.items:
-        req.traffic_light = _evaluate_traffic_light(req, now_dt)
+    clean_traffic = traffic_light.strip().lower() if isinstance(traffic_light, str) else ''
+    if clean_traffic in ('red', 'yellow', 'green'):
+        import math
+        from types import SimpleNamespace
+
+        all_items = query.all()
+        for req in all_items:
+            _decorate_monitoring_request(req)
+
+        filtered_items = [r for r in all_items if r.traffic_light_color == clean_traffic]
+        total = len(filtered_items)
+        pages = math.ceil(total / safe_per_page) if total > 0 else 0
+        start_idx = (safe_page - 1) * safe_per_page
+        page_items = filtered_items[start_idx:start_idx + safe_per_page]
+        pagination = SimpleNamespace(
+            items=page_items,
+            page=safe_page,
+            per_page=safe_per_page,
+            total=total,
+            pages=pages,
+            has_prev=safe_page > 1,
+            has_next=safe_page < pages,
+            prev_num=safe_page - 1 if safe_page > 1 else None,
+            next_num=safe_page + 1 if safe_page < pages else None,
+        )
+    else:
+        pagination = query.paginate(page=safe_page, per_page=safe_per_page, error_out=False)
+        for req in pagination.items:
+            _decorate_monitoring_request(req)
 
     return {
         "kpis": kpis,
@@ -4896,7 +4927,8 @@ def validate_document_qr_token(token: str) -> dict | None:
         joinedload(Request.training).joinedload(Training.training_module),
         joinedload(Request.institutional_staff).joinedload(InstitutionalStaff.institution).joinedload(Institution.parish).joinedload(Parish.municipality).joinedload(Municipality.state),
         joinedload(Request.attended_by).joinedload(User.person),
-        joinedload(Request.plannings)
+        joinedload(Request.plannings),
+        joinedload(Request.justifications)
     ).filter(Request.verification_token == token).first()
 
     if not req:

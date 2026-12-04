@@ -561,6 +561,25 @@
     color: #475569;
 }
 
+/* Semáforo unificado en badges de Estatus (alineado con Gestión Estadal) */
+.status-pill.semaforo-red {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #f87171;
+}
+
+.status-pill.semaforo-yellow {
+    background: #fef3c7;
+    color: #b45309;
+    border: 1px solid #fbbf24;
+}
+
+.status-pill.semaforo-green {
+    background: #d1fae5;
+    color: #047857;
+    border: 1px solid #34d399;
+}
+
 /* Cancelado */
 
 /* ==========================================================================

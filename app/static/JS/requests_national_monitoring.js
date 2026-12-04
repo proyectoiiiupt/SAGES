@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const stateSelect = document.getElementById('monitoring-state-select');
     const moduleSelect = document.getElementById('monitoring-module-select');
     const statusSelect = document.getElementById('monitoring-status-select');
+    const trafficSelect = document.getElementById('monitoring-traffic-select');
 
     if (!filterForm) return;
 
@@ -59,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // 3. Envío automático al cambiar filtros desplegables
-    const selectElements = [stateSelect, moduleSelect, statusSelect];
+    const selectElements = [stateSelect, moduleSelect, statusSelect, trafficSelect];
 
     selectElements.forEach(select => {
         if (select) {
@@ -92,11 +93,13 @@ window.goToMonPage = function (pageNum) {
     const stateSelect  = document.getElementById('monitoring-state-select');
     const moduleSelect = document.getElementById('monitoring-module-select');
     const statusSelect = document.getElementById('monitoring-status-select');
+    const trafficSelect = document.getElementById('monitoring-traffic-select');
 
-    if (searchInput  && searchInput.value.trim())  params.set('search',    searchInput.value.trim());
-    if (stateSelect  && stateSelect.value)          params.set('state_id',  stateSelect.value);
-    if (moduleSelect && moduleSelect.value)         params.set('module_id', moduleSelect.value);
-    if (statusSelect && statusSelect.value)         params.set('status_id', statusSelect.value);
+    if (searchInput  && searchInput.value.trim())  params.set('search',        searchInput.value.trim());
+    if (stateSelect  && stateSelect.value)          params.set('state_id',      stateSelect.value);
+    if (moduleSelect && moduleSelect.value)         params.set('module_id',     moduleSelect.value);
+    if (statusSelect && statusSelect.value)         params.set('status_id',     statusSelect.value);
+    if (trafficSelect && trafficSelect.value)       params.set('traffic_light', trafficSelect.value);
 
     if (pageNum && pageNum > 1) params.set('page', pageNum.toString());
 

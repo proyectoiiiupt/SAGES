@@ -4,7 +4,7 @@
 {% block title %}SAGES - Monitoreo Nacional de Solicitudes{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='CSS/requests_monitoring.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='CSS/requests_monitoring.css') }}?v=2">
 <link rel="stylesheet" href="{{ url_for('static', filename='CSS/calendar_agenda.css') }}">
 {% endblock %}
 
@@ -204,6 +204,14 @@
                 {% endfor %}
             </select>
 
+            <!-- Selector de Semáforo -->
+            <select id="monitoring-traffic-select" name="traffic_light" class="monitoring-select" aria-label="Filtrar por Semáforo">
+                <option value="">Todos (Semáforo)</option>
+                <option value="red" {% if filters.traffic_light == 'red' %}selected{% endif %}>Crítico / Sin Atender (Rojo)</option>
+                <option value="yellow" {% if filters.traffic_light == 'yellow' %}selected{% endif %}>En Gestión (Amarillo)</option>
+                <option value="green" {% if filters.traffic_light == 'green' %}selected{% endif %}>Completado / En Tiempo (Verde)</option>
+            </select>
+
             <!-- Botón Limpiar Filtros -->
             <a href="{{ url_for('requests.national_monitoring', state_id='all') }}" class="btn-filter-clear">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -268,10 +276,10 @@
                                 </div>
                             </td>
 
-                            <!-- Estatus FSM -->
+                            <!-- Estatus FSM con Color del Semáforo -->
                             <td class="col-status">
                                 {% set status_code_lower = req.status.status_code.lower() if req.status else 'stat-003' %}
-                                <span class="status-pill {{ status_code_lower }}">
+                                <span class="status-pill semaforo-{{ req.traffic_light_color or 'yellow' }} {{ status_code_lower }}">
                                     {{ req.status.status_name if req.status else 'Nuevo' }}
                                 </span>
                             </td>
@@ -389,7 +397,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', filename='JS/requests_national_monitoring.js') }}"></script>
+<script src="{{ url_for('static', filename='JS/requests_national_monitoring.js') }}?v=2"></script>
 <!-- Controlador de Agenda y Calendario -->
 <script src="{{ url_for('static', filename='JS/calendar_agenda.js') }}"></script>
 {% endblock %}

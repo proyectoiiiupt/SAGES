@@ -939,6 +939,9 @@ def national_monitoring():
     
     raw_status = request.args.get('status_id', '').strip()
     status_id = int(raw_status) if raw_status.isdigit() else (raw_status if raw_status else None)
+
+    raw_traffic = request.args.get('traffic_light', '').strip().lower()
+    traffic_light = raw_traffic if raw_traffic in ('red', 'yellow', 'green') else None
     
     try:
         page = max(1, int(request.args.get('page', 1)))
@@ -956,6 +959,7 @@ def national_monitoring():
         search=search,
         module_id=module_id,
         status_id=status_id,
+        traffic_light=traffic_light,
         page=page,
         per_page=per_page
     )
@@ -971,6 +975,7 @@ def national_monitoring():
         'search': search,
         'module_id': raw_module,
         'status_id': raw_status,
+        'traffic_light': traffic_light or '',
         'per_page': per_page
     }
 
