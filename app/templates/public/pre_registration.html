@@ -198,7 +198,7 @@
                         <div class="input-wrapper" id="wrapper-plantel-code">
                             <input id="input-plantel-code" type="text" class="form-input uppercase-input"
                                 placeholder="Ej: OD07010105, OPSU o RIF"
-                                maxlength="20" autocomplete="off" spellcheck="false"
+                                maxlength="12" autocomplete="off" spellcheck="false"
                                 style="text-transform: uppercase;"
                                 aria-describedby="hint-plantel-code" aria-required="true">
                             <span class="input-icon">
@@ -314,9 +314,10 @@
                                     <span style="color:var(--text-muted);font-weight:400;">(Opcional)</span>
                                 </label>
                                 <div class="input-wrapper">
-                                    <input id="inp-institution-acronym" type="text" class="form-input"
-                                        placeholder="Ej: UCV, IUTAJS" maxlength="20" autocomplete="off"
-                                        spellcheck="false" aria-label="Acrónimo o siglas de la institución">
+                                    <input id="inp-institution-acronym" type="text" class="form-input uppercase-input"
+                                        placeholder="Ej: UCV, IUTAJS" maxlength="10" autocomplete="off"
+                                        spellcheck="false" style="text-transform: uppercase;"
+                                        aria-label="Acrónimo o siglas de la institución">
                                 </div>
                                 <span class="field-hint">Siglas o acrónimo por el que se conoce la institución.</span>
                             </div>
@@ -879,7 +880,7 @@
     </script>
 
     <!-- Main Logic -->
-    <script src="{{ url_for('static', filename='JS/pre_registration.js') }}"></script>
+    <script src="{{ url_for('static', filename='JS/pre_registration.js') }}?v=5"></script>
 
 </body>
 

@@ -223,10 +223,10 @@ class InstitutionForm(FlaskForm):
         'Acrónimo / Siglas',
         validators=[
             Optional(),
-            Length(max=20, message='Las siglas no pueden exceder %(max)d caracteres.'),
+            Length(max=10, message='Las siglas no pueden exceder %(max)d caracteres.'),
             Regexp(
-                r'^[A-Za-z0-9Ññ]{1,20}$',
-                message='Las siglas solo deben contener letras y números (sin espacios ni puntos).'
+                r'^[A-Za-zÑñ]{1,10}$',
+                message='Las siglas solo deben contener letras (sin números, espacios ni caracteres especiales).'
             ),
         ]
     )

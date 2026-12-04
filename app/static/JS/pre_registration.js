@@ -364,6 +364,8 @@
 
         if (!btn || !input) return;
 
+        const MAX_PLANTEL_CODE_LEN = 12;
+
         /**
          * Muestra visualmente un error debajo de un input específico.
          * 
@@ -400,9 +402,9 @@
             const start = input.selectionStart || 0;
             const end = input.selectionEnd || 0;
             const current = input.value;
-            const nextVal = (current.slice(0, start) + clean + current.slice(end)).slice(0, 20);
+            const nextVal = (current.slice(0, start) + clean + current.slice(end)).slice(0, MAX_PLANTEL_CODE_LEN);
             input.value = nextVal;
-            const newCursor = Math.min(20, start + clean.length);
+            const newCursor = Math.min(MAX_PLANTEL_CODE_LEN, start + clean.length);
             input.setSelectionRange(newCursor, newCursor);
             clearError();
         });
@@ -412,7 +414,7 @@
             const start = input.selectionStart;
             const end = input.selectionEnd;
             const original = input.value;
-            const cleaned = original.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+            const cleaned = original.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, MAX_PLANTEL_CODE_LEN);
             if (original !== cleaned) {
                 input.value = cleaned;
                 if (start !== null && end !== null) {
@@ -631,6 +633,25 @@
             });
             inpInstitutionName.addEventListener('blur', function () {
                 this.value = this.value.trim();
+            });
+        }
+
+        // Forzar mayúsculas y solo letras en Acrónimo / Siglas (A-Z, Ñ)
+        const inpAcronym = qs('#inp-institution-acronym');
+        if (inpAcronym) {
+            const MAX_ACRONYM_LEN = 10;
+            inpAcronym.addEventListener('input', function () {
+                const start = this.selectionStart;
+                const original = this.value;
+                const cleaned = original.toUpperCase().replace(/[^A-ZÑ]/g, '').slice(0, MAX_ACRONYM_LEN);
+                if (original !== cleaned) {
+                    this.value = cleaned;
+                    if (start !== null) {
+                        const diff = original.length - cleaned.length;
+                        const newPos = Math.max(0, start - diff);
+                        this.setSelectionRange(newPos, newPos);
+                    }
+                }
             });
         }
 
@@ -874,7 +895,7 @@
             plantel_code: validatedPlantelCode,
             institution_name: (qs('#inp-institution-name')?.value || '').trim(),
             institution_prefix: (qs('#sel-institution-prefix')?.value || '').trim(),
-            institution_acronym: (qs('#inp-institution-acronym')?.value || '').trim(),
+            institution_acronym: (qs('#inp-institution-acronym')?.value || '').trim().toUpperCase(),
             institution_type_id: qs('#sel-institution-type')?.value || '',
             institution_scope_id: qs('#sel-institution-scope')?.value || '',
             institution_dependency_id: qs('#sel-institution-dependency')?.value || '',
@@ -1012,7 +1033,7 @@
 
             const prefix = (qs('#sel-institution-prefix')?.value || '').split('(')[0].trim();
             const rawName = (qs('#inp-institution-name')?.value || '').trim();
-            const acronym = (qs('#inp-institution-acronym')?.value || '').trim();
+            const acronym = (qs('#inp-institution-acronym')?.value || '').trim().toUpperCase();
             let instName = rawName;
             if (prefix) instName = `${prefix} ${rawName}`;
             if (acronym) instName += ` (${acronym})`;
