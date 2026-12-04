@@ -4340,14 +4340,10 @@ def get_safe_evidence_path(evidence_id: int, user) -> tuple:
     base_upload_folder = current_app.config.get('UPLOAD_FOLDER')
     local_upload_folder = os.path.abspath(os.path.join(current_app.root_path, '..', 'uploads'))
 
-    try:
-        os.makedirs(local_upload_folder, exist_ok=True)
-    except Exception:
-        pass
-
     allowed_roots = []
     try:
-        allowed_roots.append(os.path.realpath(os.path.abspath(local_upload_folder)))
+        if os.path.exists(local_upload_folder):
+            allowed_roots.append(os.path.realpath(os.path.abspath(local_upload_folder)))
     except (OSError, PermissionError):
         pass
 

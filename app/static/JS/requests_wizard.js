@@ -339,7 +339,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         <p style="font-size: 0.9em; color: #6c757d; margin-bottom: 20px;">
                             <i class="fas fa-envelope"></i> Se ha enviado una copia oficial a su correo electrónico. En caso de no ver el correo, por favor revise su carpeta de Spam o correo no deseado.
                         </p>
-                        <button id="btn-download-pdf" class="swal2-confirm swal2-styled" style="background-color: #1c3d73; display: flex; align-items: center; justify-content: center; margin: 0 auto; gap: 8px;">
+                        <button id="btn-download-pdf" type="button" class="swal2-confirm swal2-styled" style="background-color: #1c3d73; display: flex; align-items: center; justify-content: center; margin: 0 auto; gap: 8px;">
                             <i class="fas fa-file-pdf"></i> Descargar Comprobante PDF
                         </button>
                     `,
@@ -351,8 +351,39 @@ document.addEventListener('DOMContentLoaded', function () {
                     didRender: () => {
                         const btnDownload = Swal.getHtmlContainer().querySelector('#btn-download-pdf');
                         if (btnDownload && data.request_id) {
-                            btnDownload.addEventListener('click', () => {
-                                window.open('/requests/download-ticket/' + data.request_id, '_blank');
+                            btnDownload.addEventListener('click', async () => {
+                                const originalBtnHtml = btnDownload.innerHTML;
+                                btnDownload.disabled = true;
+                                btnDownload.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Descargando...';
+                                try {
+                                    const pdfRes = await fetch('/requests/download-ticket/' + data.request_id, {
+                                        credentials: 'same-origin'
+                                    });
+                                    if (!pdfRes.ok) {
+                                        throw new Error('HTTP ' + pdfRes.status);
+                                    }
+                                    const blob = await pdfRes.blob();
+                                    const disposition = pdfRes.headers.get('Content-Disposition') || '';
+                                    const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i);
+                                    const filename = match
+                                        ? match[1].replace(/['"]/g, '').trim()
+                                        : 'Comprobante_Solicitud_' + data.request_id + '.pdf';
+
+                                    const blobUrl = URL.createObjectURL(blob);
+                                    const link = document.createElement('a');
+                                    link.href = blobUrl;
+                                    link.download = filename;
+                                    document.body.appendChild(link);
+                                    link.click();
+                                    link.remove();
+                                    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+                                } catch (err) {
+                                    console.error('Error descargando comprobante PDF:', err);
+                                    Swal.showValidationMessage('No se pudo descargar el PDF en este momento. Puede descargarlo luego desde Mis Solicitudes.');
+                                } finally {
+                                    btnDownload.disabled = false;
+                                    btnDownload.innerHTML = originalBtnHtml;
+                                }
                             });
                         }
                     }

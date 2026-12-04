@@ -17,3 +17,6 @@ desktop.ini
 
 # Ignora backups de logos generados por rotación automática
 app/static/img/backups/
+
+# Ignora carpeta de respaldo local de evidencias si se llegara a crear
+uploads/
