@@ -537,12 +537,37 @@
 
 .state-dashboard-container .mon-table .col-school,
 .state-dashboard-container .mon-table .col-topic {
-    max-width: none;
-    width: auto;
+    max-width: clamp(240px, 22vw, 340px);
+}
+
+.state-dashboard-container .mon-table .school-info {
+    max-width: clamp(220px, 20vw, 320px);
+    width: 100%;
+    margin: 0 auto;
 }
 
 .state-dashboard-container .mon-table .school-name,
 .state-dashboard-container .mon-table .training-topic {
-    max-width: clamp(240px, 26vw, 440px);
+    max-width: clamp(220px, 20vw, 320px);
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
     margin: 0 auto;
+}
+
+.state-dashboard-container .mon-table .col-location,
+.state-dashboard-container .mon-table .location-info {
+    max-width: 175px;
+}
+
+.state-dashboard-container .mon-table .location-state,
+.state-dashboard-container .mon-table .location-sub {
+    max-width: 175px;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
 }
