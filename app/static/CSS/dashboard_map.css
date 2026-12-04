@@ -74,11 +74,13 @@
     border: 1px solid #cbd5e1;
     background: #ffffff;
     color: #475569;
-    font-size: 0.8rem;
+    font-size: 0.95rem;
     font-weight: 600;
-    padding: 0.4rem 0.8rem;
-    border-radius: 8px;
-    /* Rectángulo con bordes redondeados */
+    padding: 0.75rem 1.25rem;
+    min-height: 46px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    /* Misma altura y escala visual que .sages-btn-back */
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -86,6 +88,14 @@
     transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
     user-select: none;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+@media (max-width: 768px) {
+    .map-chip {
+        padding: 0.65rem 1.05rem;
+        font-size: 0.9rem;
+        min-height: 42px;
+    }
 }
 
 .map-chip:hover {

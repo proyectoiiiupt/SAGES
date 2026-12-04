@@ -36,12 +36,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
 }
 
 .audit-filter-form .search-input-wrapper {
-    flex: 1 1 220px;
-    min-width: 200px;
+    flex: 1 1 160px;
+    min-width: 140px;
 }
 
 .audit-filter-form .monitoring-search-input,
@@ -52,12 +52,16 @@
 }
 
 .audit-filter-form .monitoring-select {
-    min-width: 155px;
-    flex: 0 1 185px;
-    padding: 0 12px;
+    min-width: 115px;
+    flex: 1 1 130px;
+    max-width: 170px;
+    padding: 0 8px;
+    font-size: 0.85rem;
 }
 
 .audit-filter-form .btn-filter-clear {
+    flex: 0 0 auto;
+    padding: 0 12px;
     cursor: pointer;
     font-family: inherit;
     white-space: nowrap;
@@ -66,8 +70,9 @@
 .audit-date-wrapper {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 0 10px 0 12px;
+    flex: 0 1 auto;
+    gap: 4px;
+    padding: 0 8px 0 10px;
     height: 40px;
     border: 1px solid var(--monitoring-border, #e2e8f0);
     border-radius: 8px;
@@ -82,7 +87,7 @@
 }
 
 .audit-date-label {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 600;
     color: #64748b;
     white-space: nowrap;
@@ -93,6 +98,8 @@
     border: none;
     outline: none;
     background: transparent;
+    width: 112px;
+    font-size: 0.82rem;
     font-size: 0.88rem;
     color: #0f172a;
     font-family: inherit;
