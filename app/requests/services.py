@@ -1549,8 +1549,10 @@ def claim_and_attend_request(request_id: int, admin_user) -> tuple[bool, str, di
         }
         
     except Exception as e:
+        import logging
         db.session.rollback()
-        return False, f"Error transaccional en asignación: {str(e)}", {}
+        logging.getLogger(__name__).error(f"Error transaccional en asignación (req={request_id}): {e}", exc_info=True)
+        return False, "Error transaccional al asignar la solicitud.", {}
 
 # ---------------------------------------------------------------------------
 # Planificar Formación
@@ -4385,9 +4387,12 @@ def get_safe_evidence_path(evidence_id: int, user) -> tuple:
             real_cand = os.path.realpath(cand)
             is_safe = False
             for root in allowed_roots:
-                if real_cand.startswith(root) and len(real_cand) >= len(root):
-                    is_safe = True
-                    break
+                try:
+                    if os.path.commonpath([root, real_cand]) == root and real_cand != root:
+                        is_safe = True
+                        break
+                except ValueError:
+                    continue
 
             if is_safe and os.path.isfile(real_cand):
                 resolved_path = real_cand

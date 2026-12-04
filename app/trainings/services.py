@@ -222,7 +222,7 @@ def update_training_module(
     except Exception as e:
         db.session.rollback()
         logger.error(f"[trainings.services.update_training_module] Error al actualizar módulo {module.id}: {e}")
-        return False, f"Error al guardar los cambios: {str(e)}"
+        return False, "Error al guardar los cambios."
 
 def generate_training_code() -> str:
     """
@@ -855,4 +855,4 @@ def toggle_module_status(module_id: int, user_id: int) -> Tuple[bool, str, Optio
     except Exception as e:
         db.session.rollback()
         logger.error(f"[trainings.services.toggle_module_status] Error al cambiar estatus del módulo {module_id}: {e}")
-        return False, f"Ocurrió un error inesperado al cambiar el estatus del módulo: {str(e)}", None, 0
+        return False, "Ocurrió un error inesperado al cambiar el estatus del módulo.", None, 0

@@ -5,6 +5,7 @@ Tareas:
   - US-58-corporate-branding: Controlador para actualización de datos corporativos e identidad visual.
 """
 
+import logging
 from flask import render_template, request, jsonify
 from flask_login import login_required, current_user
 from app.configurations import configurations_bp
@@ -28,6 +29,8 @@ from app.configurations.services import (
     FileValidationError
 )
 from app.models.state_model import State
+
+logger = logging.getLogger(__name__)
 from app.models.place_model import Place
 from app.notifications.services import NotificationService
 from app.notifications.enums import NotificationEvent, NotificationType
@@ -199,9 +202,10 @@ def update_corporate():
             'message': str(fve)
         }), 400
     except Exception as e:
+        logger.error(f"Error interno al procesar los datos corporativos: {e}", exc_info=True)
         return jsonify({
             'success': False,
-            'message': f'Error interno al procesar los datos corporativos: {str(e)}'
+            'message': 'Error interno al procesar los datos corporativos.'
         }), 500
 
 
@@ -277,7 +281,8 @@ def new_place():
         }), 201
 
     except Exception as e:
-        return jsonify({'success': False, 'message': f'Error interno: {str(e)}'}), 500
+        logger.error(f"Error interno al registrar sede: {e}", exc_info=True)
+        return jsonify({'success': False, 'message': 'Error interno al registrar la sede.'}), 500
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -333,7 +338,8 @@ def edit_place(place_id):
         }), 200
 
     except Exception as e:
-        return jsonify({'success': False, 'message': f'Error interno: {str(e)}'}), 500
+        logger.error(f"Error interno al actualizar sede {place_id}: {e}", exc_info=True)
+        return jsonify({'success': False, 'message': 'Error interno al actualizar la sede.'}), 500
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -415,7 +421,8 @@ def toggle_status(place_id):
         return jsonify({'success': True, 'message': message}), 200
 
     except Exception as e:
-        return jsonify({'success': False, 'message': f'Error interno: {str(e)}'}), 500
+        logger.error(f"Error interno al cambiar estatus de sede {place_id}: {e}", exc_info=True)
+        return jsonify({'success': False, 'message': 'Error interno al cambiar el estatus de la sede.'}), 500
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -502,7 +509,8 @@ def get_role_permissions_endpoint(role_id):
         data = get_role_permissions(role_id)
         return jsonify({'success': True, 'data': data}), 200
     except Exception as e:
-        return jsonify({'success': False, 'message': f'Error al consultar permisos: {str(e)}'}), 404
+        logger.error(f"Error al consultar permisos del rol {role_id}: {e}", exc_info=True)
+        return jsonify({'success': False, 'message': 'Error al consultar los permisos del rol.'}), 404
 
 
 @configurations_bp.route('/roles/<int:role_id>/permissions', methods=['POST'])

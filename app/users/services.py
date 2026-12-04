@@ -727,8 +727,10 @@ def create_administrative_user(data: dict, creator_user: User) -> Tuple[bool, st
             return False, "La cédula de identidad ya se encuentra registrada por otro usuario.", {}
         return False, "Ya existe un usuario con estos datos en el sistema.", {}
     except Exception as e:
+        import logging
         db.session.rollback()
-        return False, f"Ocurrió un error inesperado al crear el usuario: {str(e)}", {}
+        logging.getLogger(__name__).error(f"Error inesperado al crear usuario administrativo: {e}", exc_info=True)
+        return False, "Ocurrió un error inesperado al crear el usuario.", {}
 
 
 def get_user_state_id(user: Optional[User]) -> Optional[int]:

@@ -651,9 +651,13 @@ def serve_evidence(filename):
     if '..' in clean_filename:
         abort(403)
 
-    safe_base = os.path.abspath(directorio_base)
-    target_path = os.path.abspath(os.path.join(safe_base, clean_filename))
-    if not target_path.startswith(safe_base):
+    safe_base = os.path.realpath(os.path.abspath(directorio_base))
+    target_path = os.path.realpath(os.path.abspath(os.path.join(safe_base, clean_filename)))
+    try:
+        is_contained = os.path.commonpath([safe_base, target_path]) == safe_base and target_path != safe_base
+    except ValueError:
+        is_contained = False
+    if not is_contained:
         abort(403)
 
     if not os.path.exists(target_path):
