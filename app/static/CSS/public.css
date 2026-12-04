@@ -198,14 +198,18 @@ button:focus-visible {
 
 .gov-cintillo {
     width: 100%;
-    max-height: 52px;
+    max-width: 80rem;
+    margin: 0 auto;
+    height: auto;
+    max-height: 56px;
     object-fit: cover;
+    object-position: center;
     display: block;
 }
 
 @media (min-width: 768px) {
     .gov-cintillo {
-        max-height: 68px;
+        max-height: 92px;
     }
 }
 
@@ -396,9 +400,9 @@ button:focus-visible {
 ----------------------------------------------- */
 .hero-section {
     position: relative;
-    padding-top: 5rem;
+    padding: 2rem 0;
     overflow: hidden;
-    min-height: 100dvh;
+    min-height: calc(100dvh - 10rem);
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -1284,7 +1288,10 @@ button:focus-visible {
    RESPONSIVE - ALTURAS PEQUEÑAS
 ======================================================= */
 @media (max-height: 850px) {
-    .hero-section { padding-top: 4.5rem; }
+    .hero-section {
+        padding: 1.25rem 0;
+        min-height: calc(100dvh - 9.75rem);
+    }
     .hero-title { margin-bottom: 0.5rem; }
     .hero-subtitle { margin-top: 0.5rem; }
     .hero-cta { margin-top: 1rem; }

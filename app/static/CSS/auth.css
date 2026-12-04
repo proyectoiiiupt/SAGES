@@ -804,19 +804,22 @@ body::after {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.6rem 1.1rem;
+    padding: 0.625rem 1.35rem;
     border-radius: 9999px;
-    background: linear-gradient(90deg, #1fcab0, #1c3d73);
-    color: #fff;
-    font-size: 0.8rem;
+    background: #1c3d73;
+    border: 1px solid #1c3d73;
+    color: #ffffff;
+    font-size: 0.875rem;
     font-weight: 600;
     font-family: 'Inter', sans-serif;
     text-decoration: none;
-    box-shadow: 0 0 16px rgba(6,182,212,0.35);
-    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 4px 12px rgba(28, 61, 115, 0.35);
+    transition: all 0.3s ease;
 }
 
 .back-to-home-btn:hover {
+    background: #152f59;
+    border-color: #152f59;
     transform: translateY(-2px);
-    box-shadow: 0 4px 20px rgba(6, 182, 212, 0.5);
+    box-shadow: 0 6px 18px rgba(28, 61, 115, 0.5);
 }
