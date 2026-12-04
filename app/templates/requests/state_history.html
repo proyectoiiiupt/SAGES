@@ -78,8 +78,8 @@
 
             {# Filtro por Municipio #}
             <select name="municipality_id" id="municipality-select" class="monitoring-select"
-                aria-label="Filtrar por Municipio">
-                <option value="">Todos los Municipios</option>
+                aria-label="Filtrar por Municipio" {% if not municipalities %}disabled{% endif %}>
+                <option value="">{% if is_super_admin and not municipalities %}Seleccione un Estado primero{% else %}Todos los Municipios{% endif %}</option>
                 {% for mun in municipalities %}
                 <option value="{{ mun.id }}" {% if filters.municipality_id|string==mun.id|string %}selected{% endif %}>
                     {{ mun.name }}
@@ -277,5 +277,5 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', filename='JS/time-formatter.js') }}"></script>
-<script src="{{ url_for('static', filename='JS/requests_state_history.js') }}"></script>
+<script src="{{ url_for('static', filename='JS/requests_state_history.js') }}?v=2"></script>
 {% endblock %}

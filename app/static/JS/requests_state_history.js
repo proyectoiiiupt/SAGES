@@ -50,15 +50,20 @@
      * 3. Auto-Envío en Filtros Desplegables
      */
     function initFilterAutoSubmit() {
+        const stateSelect = document.getElementById('state-select');
+        const municipalitySelect = document.getElementById('municipality-select');
         const autoInputs = [
-            document.getElementById('state-select'),
+            stateSelect,
             document.getElementById('status-select'),
-            document.getElementById('municipality-select')
+            municipalitySelect
         ];
 
         autoInputs.forEach(function (el) {
             if (!el) return;
             el.addEventListener('change', function () {
+                if (el === stateSelect && municipalitySelect) {
+                    municipalitySelect.value = '';
+                }
                 submitFormWithPage(1);
             });
         });

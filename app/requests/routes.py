@@ -1923,11 +1923,15 @@ def state_admin_history():
     else:
         state_filter_val = request.args.get('state_id', '')
 
+    selected_state = None
+    if is_super_admin:
+        selected_state = int(state_filter_val) if (state_filter_val and str(state_filter_val).isdigit()) else None
+
     page = request.args.get('page', 1, type=int)
     filters = {
         'search': request.args.get('search', ''),
         'status': request.args.get('status', ''),
-        'municipality_id': request.args.get('municipality_id', ''),
+        'municipality_id': request.args.get('municipality_id', '') if (not is_super_admin or selected_state) else '',
         'state_id': state_filter_val,
         'date_from': request.args.get('date_from', ''),
         'date_to': request.args.get('date_to', '')
@@ -1939,11 +1943,10 @@ def state_admin_history():
     states = []
     if is_super_admin:
         states = State.query.order_by(State.name.asc()).all()
-        selected_state = int(filters['state_id']) if (filters['state_id'] and str(filters['state_id']).isdigit()) else None
         if selected_state:
             municipalities = Municipality.query.filter_by(state_id=selected_state).order_by(Municipality.name.asc()).all()
         else:
-            municipalities = Municipality.query.order_by(Municipality.name.asc()).all()
+            municipalities = []
     else:
         admin_state_id = get_admin_state_id(current_user)
         municipalities = Municipality.query.filter_by(state_id=admin_state_id).order_by(Municipality.name.asc()).all() if admin_state_id else []
