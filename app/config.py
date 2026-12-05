@@ -94,3 +94,10 @@ class Config:
     SMTP_FROM          = (os.environ.get('SMTP_FROM') or SMTP_USER).strip()
     SMTP_MAX_RETRIES   = _env_int('SMTP_MAX_RETRIES', 3, minimum=1)
     SMTP_SUPPRESS_SEND = _env_bool('SMTP_SUPPRESS_SEND', None)
+
+    # Proxies de confianza para extracción segura de IP detrás de túnel cloudflared / Nginx local
+    TRUSTED_PROXIES = tuple(
+        ip.strip()
+        for ip in os.environ.get('TRUSTED_PROXIES', '127.0.0.1,::1').split(',')
+        if ip.strip()
+    )

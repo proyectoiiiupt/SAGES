@@ -14,6 +14,15 @@ def _extract_client_ip() -> str:
     trusted_proxies = set(current_app.config.get('TRUSTED_PROXIES') or ())
 
     if remote_ip in trusted_proxies:
+        cf_ip = (request.headers.get("CF-Connecting-IP") or "").strip()
+        if cf_ip:
+            try:
+                ipaddress.ip_address(cf_ip)
+                if cf_ip not in trusted_proxies:
+                    return cf_ip
+            except ValueError:
+                pass
+
         forwarded_headers = request.headers.getlist("X-Forwarded-For")
         if forwarded_headers:
             candidates = [
@@ -50,8 +59,9 @@ def get_audit_context() -> dict:
     if has_request_context():
         context['ip_address'] = _extract_client_ip()
 
-        if request.user_agent:
-            context['user_agent'] = request.user_agent.string
+        ua = (request.headers.get('User-Agent') or (request.user_agent.string if request.user_agent else '') or '').strip()
+        if ua:
+            context['user_agent'] = ua
 
         # Extraer el usuario logueado si Flask-Login está configurado y el usuario autenticado
         if current_user and current_user.is_authenticated:
